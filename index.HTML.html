@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sánchez Pharma · Portal de Inventario</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════
+   VARIABLES DE DISEÑO — PALETA FARMACÉUTICA PASTEL
+══════════════════════════════════════════════════ */
+:root {
+  --bg:           #f4f7f5;
+  --bg2:          #edf3ef;
+  --bg3:          #e4ede6;
+  --white:        #ffffff;
+
+  /* Verdes corporativos pastel */
+  --green-1:      #1a7a4a;
+  --green-2:      #2a9d60;
+  --green-3:      #52c27e;
+  --green-4:      #a8dbb9;
+  --green-5:      #d2f0de;
+  --green-6:      #eaf7f0;
+
+  /* Semáforos suaves */
+  --rojo:         #dc2626;
+  --rojo-bg:      #fef2f2;
+  --rojo-border:  #fecaca;
+  --ambar:        #d97706;
+  --ambar-bg:     #fffbeb;
+  --ambar-border: #fde68a;
+  --azul:         #2563eb;
+  --azul-bg:      #eff6ff;
+  --azul-border:  #bfdbfe;
+  --naranja:      #ea580c;
+  --naranja-bg:   #fff7ed;
+  --naranja-border:#fed7aa;
+  --morado:       #7c3aed;
+  --morado-bg:    #f5f3ff;
+  --morado-border:#ddd6fe;
+
+  /* Texto */
+  --txt-1:        #111827;
+  --txt-2:        #374151;
+  --txt-3:        #6b7280;
+  --txt-4:        #9ca3af;
+
+  /* Bordes */
+  --borde:        #e5e7eb;
+  --borde-med:    #d1d5db;
+  --borde-str:    #9ca3af;
+
+  /* Sombras */
+  --shadow-sm:    0 1px 3px rgba(0,0,0,.06);
+  --shadow-md:    0 4px 12px rgba(0,0,0,.08);
+  --shadow-lg:    0 10px 30px rgba(0,0,0,.12);
+  --shadow-card:  0 2px 8px rgba(26,122,74,.08);
+
+  --radio:        10px;
+  --sans:         'Plus Jakarta Sans', sans-serif;
+  --mono:         'DM Mono', monospace;
+}
+
+/* ── RESET ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--txt-1);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.5;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--green-4); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--green-3); }
+
+/* ══════════════════════════════════════════════════
+   LOGIN
+══════════════════════════════════════════════════ */
+#authScreen {
+  position: fixed; inset: 0;
+  background: linear-gradient(135deg, #134f30 0%, #1a7a4a 45%, #2a9d60 100%);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; padding: 20px;
+  overflow: hidden;
+}
+#authScreen::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255,255,255,.06) 0%, transparent 60%),
+    radial-gradient(circle at 80% 80%, rgba(255,255,255,.04) 0%, transparent 50%);
+  pointer-events: none;
+}
+#authScreen::after {
+  content: '';
+  position: absolute;
+  width: 500px; height: 500px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.07);
+  top: -200px; right: -100px;
+  pointer-events: none;
+}
+.auth-wrap { width: 100%; max-width: 400px; position: relative; z-index: 1; }
+.auth-card {
+  background: var(--white);
+  border-radius: 18px; overflow: hidden;
+  box-shadow: var(--shadow-lg), 0 30px 60px rgba(0,0,0,.2);
+}
+.auth-hdr {
+  padding: 36px 32px 26px;
+  text-align: center;
+  background: linear-gradient(180deg, var(--green-6) 0%, var(--white) 100%);
+  border-bottom: 1px solid var(--borde);
+}
+.auth-logo-box {
+  width: 76px; height: 76px;
+  margin: 0 auto 16px;
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--white);
+  border: 1.5px solid var(--green-4);
+  box-shadow: 0 4px 16px rgba(26,122,74,.18);
+  overflow: hidden;
+}
+.auth-logo-box svg { width: 60px; height: 60px; }
+.auth-brand-name { font-size: 19px; font-weight: 800; color: var(--green-1); margin-bottom: 3px; }
+.auth-brand-sub { font-size: 11.5px; color: var(--txt-3); font-weight: 500; letter-spacing: .01em; }
+.auth-body { padding: 26px 32px 32px; }
+.field { margin-bottom: 16px; }
+.field label {
+  display: block; font-size: 11px; font-weight: 700;
+  color: var(--txt-2); text-transform: uppercase;
+  letter-spacing: .07em; margin-bottom: 6px;
+}
+.field input {
+  width: 100%; padding: 11px 14px;
+  background: var(--bg);
+  border: 1.5px solid var(--borde);
+  border-radius: 8px; color: var(--txt-1);
+  font-family: var(--sans); font-size: 14px;
+  transition: .15s; outline: none;
+}
+.field input:focus {
+  border-color: var(--green-2); background: var(--white);
+  box-shadow: 0 0 0 3px rgba(42,157,96,.12);
+}
+.field input::placeholder { color: var(--txt-4); }
+.btn-auth {
+  width: 100%; padding: 13px;
+  background: var(--green-1); color: #fff;
+  font-family: var(--sans); font-size: 14px; font-weight: 700;
+  border: none; border-radius: 9px; cursor: pointer; transition: .2s;
+  margin-top: 4px; letter-spacing: .02em;
+}
+.btn-auth:hover:not(:disabled) { background: var(--green-2); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(26,122,74,.3); }
+.btn-auth:disabled { opacity: .7; cursor: not-allowed; }
+.auth-err {
+  background: var(--rojo-bg); border: 1.5px solid var(--rojo-border);
+  color: var(--rojo); font-size: 12.5px; padding: 10px 14px;
+  border-radius: 8px; margin-bottom: 14px; display: none; font-weight: 500;
+}
+.auth-footer {
+  text-align: center; margin-top: 18px;
+  color: rgba(255,255,255,.65); font-size: 11.5px; font-weight: 500;
+}
+
+/* ══════════════════════════════════════════════════
+   APP SHELL
+══════════════════════════════════════════════════ */
+#appShell { display: none; min-height: 100vh; flex-direction: column; }
+#appShell.visible { display: flex; }
+
+/* ── HEADER ── */
+.hdr {
+  background: var(--white);
+  border-bottom: 1.5px solid var(--borde);
+  padding: 0 24px; height: 62px;
+  display: flex; align-items: center; gap: 14px;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: var(--shadow-sm);
+}
+.hdr-logo-box {
+  width: 40px; height: 40px; border-radius: 9px;
+  overflow: hidden; background: var(--green-6);
+  border: 1.5px solid var(--green-4);
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+}
+.hdr-logo-box svg { width: 32px; height: 32px; }
+.hdr-brand { flex: 1; }
+.hdr-brand-name { font-size: 14.5px; font-weight: 800; color: var(--green-1); line-height: 1.1; }
+.hdr-brand-sub { font-size: 10px; color: var(--txt-3); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.hdr-right { display: flex; align-items: center; gap: 12px; }
+.hdr-live {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 700; color: var(--green-2);
+  background: var(--green-6); padding: 5px 11px;
+  border-radius: 20px; border: 1px solid var(--green-4);
+  letter-spacing: .02em;
+}
+.dot-live {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green-3); animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)} }
+.hdr-user-info { text-align: right; }
+.hdr-user-name { font-size: 12.5px; font-weight: 700; color: var(--txt-1); }
+.hdr-user-rol { font-size: 10px; font-weight: 700; color: var(--green-2); text-transform: uppercase; letter-spacing: .07em; }
+.hdr-avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--green-5); border: 2px solid var(--green-3);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; color: var(--green-1);
+}
+.btn-logout {
+  background: transparent; border: 1.5px solid var(--borde);
+  color: var(--txt-3); padding: 6px 13px; border-radius: 7px;
+  font-size: 12px; font-weight: 600; cursor: pointer; transition: .15s; white-space: nowrap;
+}
+.btn-logout:hover { background: var(--rojo-bg); border-color: var(--rojo-border); color: var(--rojo); }
+
+/* ── NAV ── */
+.nav {
+  background: var(--white);
+  border-bottom: 1.5px solid var(--borde);
+  padding: 0 20px;
+  display: flex; gap: 2px;
+  overflow-x: auto;
+}
+.nav::-webkit-scrollbar { height: 0; }
+.nav-btn {
+  padding: 14px 16px;
+  font-size: 12.5px; font-weight: 700;
+  color: var(--txt-3); background: transparent;
+  border: none; border-bottom: 3px solid transparent;
+  cursor: pointer; transition: .15s;
+  white-space: nowrap;
+  display: flex; align-items: center; gap: 6px;
+  letter-spacing: .01em;
+}
+.nav-btn:hover { color: var(--green-2); background: var(--green-6); border-radius: 6px 6px 0 0; }
+.nav-btn.active { color: var(--green-1); border-bottom-color: var(--green-1); font-weight: 800; }
+
+/* ── LAYOUT ── */
+.main { flex: 1; padding: 22px; max-width: 1400px; margin: 0 auto; width: 100%; }
+.section { display: none; animation: fadeIn .2s ease; }
+.section.active { display: block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── KPI GRID ── */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap: 14px; margin-bottom: 22px; }
+.kpi {
+  background: var(--white); border: 1.5px solid var(--borde);
+  border-radius: var(--radio); padding: 18px 20px;
+  transition: .2s; cursor: default; position: relative; overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--borde); }
+.kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.kpi-icon { font-size: 22px; margin-bottom: 10px; }
+.kpi-lbl { font-size: 10.5px; font-weight: 700; color: var(--txt-3); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px; }
+.kpi-val { font-family: var(--mono); font-size: 32px; font-weight: 500; line-height: 1; }
+.kpi-sub { font-size: 11px; color: var(--txt-4); margin-top: 5px; }
+.kpi.verde::before { background: var(--green-2); }
+.kpi.verde .kpi-val { color: var(--green-1); }
+.kpi.rojo::before { background: var(--rojo); }
+.kpi.rojo .kpi-val { color: var(--rojo); }
+.kpi.ambar::before { background: var(--ambar); }
+.kpi.ambar .kpi-val { color: var(--ambar); }
+.kpi.naranja::before { background: var(--naranja); }
+.kpi.naranja .kpi-val { color: var(--naranja); }
+.kpi.morado::before { background: var(--morado); }
+.kpi.morado .kpi-val { color: var(--morado); }
+.kpi.azul::before { background: var(--azul); }
+.kpi.azul .kpi-val { color: var(--azul); }
+
+/* ── CARD ── */
+.card {
+  background: var(--white); border: 1.5px solid var(--borde);
+  border-radius: var(--radio); overflow: hidden;
+  margin-bottom: 20px; box-shadow: var(--shadow-sm);
+}
+.card-hdr {
+  padding: 14px 18px; border-bottom: 1.5px solid var(--borde);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; background: var(--bg);
+}
+.card-title { font-size: 13px; font-weight: 800; color: var(--green-1); display: flex; align-items: center; gap: 7px; }
+.card-body { padding: 18px; }
+
+/* ── TOOLBAR ── */
+.toolbar {
+  display: flex; gap: 10px; align-items: center;
+  flex-wrap: wrap; margin-bottom: 18px;
+  padding: 14px 18px;
+  background: var(--white); border: 1.5px solid var(--borde);
+  border-radius: var(--radio); box-shadow: var(--shadow-sm);
+}
+.search-box { flex: 1; min-width: 200px; position: relative; }
+.search-box input {
+  width: 100%; padding: 9px 14px 9px 38px;
+  background: var(--bg); border: 1.5px solid var(--borde);
+  border-radius: 8px; color: var(--txt-1);
+  font-family: var(--sans); font-size: 13px; outline: none; transition: .15s;
+}
+.search-box input:focus { border-color: var(--green-2); background: var(--white); }
+.search-box::before {
+  content: '🔍'; position: absolute;
+  left: 12px; top: 50%; transform: translateY(-50%);
+  font-size: 13px; opacity: .45;
+}
+.filter-sel {
+  padding: 9px 12px; background: var(--bg);
+  border: 1.5px solid var(--borde); border-radius: 8px;
+  color: var(--txt-1); font-family: var(--sans); font-size: 12.5px;
+  cursor: pointer; outline: none; transition: .15s;
+}
+.filter-sel:focus { border-color: var(--green-2); }
+
+/* ── BOTONES ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 8px 15px; border-radius: 7px;
+  font-family: var(--sans); font-size: 12.5px; font-weight: 700;
+  cursor: pointer; border: 1.5px solid transparent; transition: .15s;
+  white-space: nowrap; letter-spacing: .01em;
+}
+.btn-primary { background: var(--green-1); color: #fff; border-color: var(--green-1); }
+.btn-primary:hover { background: var(--green-2); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(26,122,74,.25); }
+.btn-outline { background: transparent; color: var(--txt-2); border-color: var(--borde-med); }
+.btn-outline:hover { background: var(--bg2); color: var(--green-1); border-color: var(--green-4); }
+.btn-danger { background: var(--rojo-bg); color: var(--rojo); border-color: var(--rojo-border); }
+.btn-danger:hover { background: var(--rojo); color: #fff; }
+.btn-ambar { background: var(--ambar-bg); color: var(--ambar); border-color: var(--ambar-border); }
+.btn-ambar:hover { background: var(--ambar); color: #fff; }
+.btn-sm { padding: 5px 10px; font-size: 11.5px; }
+
+/* ── TABLA ── */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+thead tr { border-bottom: 2px solid var(--borde); }
+th {
+  padding: 10px 14px; text-align: left;
+  font-size: 10px; font-weight: 800;
+  color: var(--txt-2); text-transform: uppercase;
+  letter-spacing: .07em; white-space: nowrap;
+  background: var(--bg);
+}
+td { padding: 11px 14px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
+tbody tr:hover td { background: var(--green-6); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* ── BADGES ── */
+.badge {
+  display: inline-flex; align-items: center;
+  padding: 3px 9px; border-radius: 20px;
+  font-size: 10.5px; font-weight: 800; border: 1px solid transparent;
+}
+.b-vencido    { background: var(--rojo-bg);    color: var(--rojo);    border-color: var(--rojo-border); }
+.b-proximo    { background: var(--ambar-bg);   color: var(--ambar);   border-color: var(--ambar-border); }
+.b-sobrestock { background: var(--azul-bg);    color: var(--azul);    border-color: var(--azul-border); }
+.b-merma      { background: var(--naranja-bg); color: var(--naranja); border-color: var(--naranja-border); }
+.b-baja       { background: var(--morado-bg);  color: var(--morado);  border-color: var(--morado-border); }
+.b-pendiente  { background: var(--ambar-bg);   color: var(--ambar);   border-color: var(--ambar-border); }
+.b-revision   { background: var(--azul-bg);    color: var(--azul);    border-color: var(--azul-border); }
+.b-atendido   { background: var(--green-6);    color: var(--green-2); border-color: var(--green-4); }
+.b-cerrado    { background: #f9fafb;           color: var(--txt-3);   border-color: var(--borde-med); }
+.b-resuelto   { background: var(--green-6);    color: var(--green-1); border-color: var(--green-4); }
+.b-aprobado   { background: var(--green-5);    color: var(--green-1); border-color: var(--green-4); }
+.b-entregado  { background: var(--azul-bg);    color: var(--azul);    border-color: var(--azul-border); }
+.b-gerencia   { background: var(--green-5);    color: var(--green-1); border-color: var(--green-4); }
+.b-operaciones{ background: var(--azul-bg);    color: var(--azul);    border-color: var(--azul-border); }
+.b-botica     { background: var(--morado-bg);  color: var(--morado);  border-color: var(--morado-border); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(17,24,39,.4);
+  backdrop-filter: blur(4px);
+  z-index: 500; display: none;
+  align-items: center; justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--white); border: 1.5px solid var(--borde);
+  border-radius: 16px; width: 100%; max-width: 680px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  animation: slideUp .2s ease;
+}
+@keyframes slideUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+.modal-hdr {
+  padding: 18px 22px; border-bottom: 1.5px solid var(--borde);
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg); position: sticky; top: 0; z-index: 1;
+}
+.modal-title { font-size: 15px; font-weight: 800; color: var(--green-1); }
+.modal-close {
+  background: none; border: none; color: var(--txt-3);
+  font-size: 20px; cursor: pointer; padding: 2px 6px; border-radius: 6px; transition: .15s; line-height: 1;
+}
+.modal-close:hover { background: var(--rojo-bg); color: var(--rojo); }
+.modal-body { padding: 22px; }
+.modal-footer {
+  padding: 16px 22px; border-top: 1.5px solid var(--borde);
+  display: flex; gap: 10px; justify-content: flex-end; background: var(--bg);
+}
+
+/* ── FORMULARIOS ── */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-full { grid-column: 1/-1; }
+.form-field label {
+  display: block; font-size: 11px; font-weight: 700;
+  color: var(--txt-2); text-transform: uppercase;
+  letter-spacing: .06em; margin-bottom: 5px;
+}
+.form-field input,
+.form-field select,
+.form-field textarea {
+  width: 100%; padding: 9px 12px;
+  background: var(--bg); border: 1.5px solid var(--borde);
+  border-radius: 7px; color: var(--txt-1);
+  font-family: var(--sans); font-size: 13px;
+  transition: .15s; outline: none;
+}
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  border-color: var(--green-2); background: var(--white);
+  box-shadow: 0 0 0 3px rgba(42,157,96,.1);
+}
+.form-field textarea { resize: vertical; min-height: 70px; }
+.form-field input[type=file] { padding: 7px; cursor: pointer; }
+.form-field select option { background: var(--white); }
+
+/* ── FORM INLINE ── */
+#inlineFormWrap {
+  background: var(--green-6); border: 2px solid var(--green-4);
+  border-radius: var(--radio); padding: 22px;
+  margin-bottom: 16px; box-shadow: var(--shadow-md);
+}
+
+/* ── EVIDENCIAS ── */
+.imgs-wrap { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.img-thumb {
+  width: 72px; height: 72px; object-fit: cover;
+  border-radius: 8px; border: 1.5px solid var(--borde); cursor: pointer; transition: .15s;
+}
+.img-thumb:hover { border-color: var(--green-2); transform: scale(1.05); box-shadow: var(--shadow-md); }
+
+/* ── TRASLADOS ── */
+.traslado-card {
+  background: var(--white); border: 1.5px solid var(--borde);
+  border-radius: var(--radio); padding: 16px;
+  margin-bottom: 10px; display: flex; align-items: center;
+  gap: 14px; flex-wrap: wrap; box-shadow: var(--shadow-sm); transition: .15s;
+}
+.traslado-card:hover { border-color: var(--green-3); box-shadow: var(--shadow-md); }
+.traslado-arrow { color: var(--green-3); font-size: 18px; font-weight: 800; }
+.traslado-prod { font-weight: 700; font-size: 13px; margin-bottom: 3px; color: var(--txt-1); }
+.traslado-det { font-size: 11.5px; color: var(--txt-3); }
+
+/* ── EMPTY STATE ── */
+.empty { text-align: center; padding: 50px 20px; color: var(--txt-4); }
+.empty-icon { font-size: 40px; opacity: .35; margin-bottom: 12px; }
+.empty p { font-size: 13px; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--white); border: 1.5px solid var(--borde);
+  color: var(--txt-1); padding: 12px 18px;
+  border-radius: 10px; font-size: 13px; font-weight: 600;
+  z-index: 9999; transform: translateX(130%); transition: .25s cubic-bezier(.175,.885,.32,1.275);
+  max-width: 340px; box-shadow: var(--shadow-lg);
+}
+.toast.show { transform: translateX(0); }
+.toast.success { border-color: var(--green-4); background: var(--green-6); color: var(--green-1); }
+.toast.error   { border-color: var(--rojo-border); background: var(--rojo-bg); color: var(--rojo); }
+
+/* ── USUARIOS ── */
+.user-card {
+  background: var(--white); border: 1.5px solid var(--borde);
+  border-radius: 10px; padding: 14px 16px;
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 10px; box-shadow: var(--shadow-sm); transition: .15s;
+}
+.user-card:hover { border-color: var(--green-4); box-shadow: var(--shadow-md); }
+.user-avatar {
+  width: 42px; height: 42px; border-radius: 50%;
+  background: var(--green-5); border: 2px solid var(--green-4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 800; flex-shrink: 0; color: var(--green-1);
+}
+.user-info { flex: 1; }
+.user-name { font-size: 13px; font-weight: 700; color: var(--txt-1); }
+.user-meta { font-size: 11.5px; color: var(--txt-3); margin-top: 2px; }
+
+/* ── AUTOCOMPLETE ── */
+#autocompleteList {
+  display: none; position: absolute; top: 100%; left: 0; right: 0;
+  background: var(--white); border: 1.5px solid var(--borde);
+  border-radius: 8px; z-index: 200;
+  max-height: 200px; overflow-y: auto;
+  margin-top: 3px; box-shadow: var(--shadow-lg);
+}
+.ac-item {
+  padding: 9px 12px; cursor: pointer; font-size: 12.5px;
+  border-bottom: 1px solid var(--borde); transition: .1s;
+}
+.ac-item:last-child { border-bottom: none; }
+.ac-item:hover { background: var(--green-6); color: var(--green-1); }
+.ac-code { font-family: var(--mono); font-size: 11px; color: var(--txt-3); margin-top: 2px; }
+
+/* ── ALERTA CONFIG ── */
+.cfg-alert {
+  background: var(--ambar-bg); border: 2px solid var(--ambar-border);
+  border-radius: var(--radio); padding: 14px 18px;
+  margin-bottom: 20px; font-size: 13px; color: var(--ambar);
+  font-weight: 600; display: flex; align-items: flex-start; gap: 10px;
+}
+
+/* ── SECCIÓN REPORTES ── */
+.reporte-card {
+  background: var(--bg); border: 1.5px solid var(--borde);
+  border-radius: 10px; padding: 22px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.reporte-card-icon { font-size: 28px; margin-bottom: 4px; }
+.reporte-card-title { font-weight: 800; font-size: 14px; color: var(--txt-1); }
+.reporte-card-desc { font-size: 12px; color: var(--txt-3); flex: 1; }
+
+/* ── RESPONSIVE ── */
+@media(max-width:640px) {
+  .hdr { padding: 0 14px; }
+  .main { padding: 12px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .hdr-live, .hdr-user-info { display: none; }
+  #dashGrids { grid-template-columns: 1fr !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- ══════════════════════════════════════════════════
+     PANTALLA DE LOGIN
+══════════════════════════════════════════════════ -->
+<div id="authScreen">
+  <div class="auth-wrap">
+    <div class="auth-card">
+
+      <!-- Header del card -->
+      <div class="auth-hdr">
+        <div class="auth-logo-box">
+          <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+            <rect width="60" height="60" rx="12" fill="#1a7a4a"/>
+            <!-- Cruz médica -->
+            <rect x="11" y="24" width="38" height="12" rx="3.5" fill="white" opacity=".95"/>
+            <rect x="24" y="11" width="12" height="38" rx="3.5" fill="white" opacity=".95"/>
+            <!-- Punto central -->
+            <circle cx="30" cy="30" r="4" fill="#1a7a4a"/>
+          </svg>
+        </div>
+        <div class="auth-brand-name">Sánchez Pharma</div>
+        <div class="auth-brand-sub">Sistema de Control de Inventario · Boticas</div>
+      </div>
+
+      <!-- Body del card -->
+      <div class="auth-body">
+        <div class="auth-err" id="authErr"></div>
+        <div class="field">
+          <label>Correo electrónico</label>
+          <input type="email" id="loginEmail" placeholder="usuario@sanchez.com" autocomplete="username">
+        </div>
+        <div class="field">
+          <label>Contraseña</label>
+          <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password"
+            onkeydown="if(event.key==='Enter') doLogin()">
+        </div>
+        <button class="btn-auth" id="btnLogin" onclick="doLogin()">Iniciar sesión</button>
+      </div>
+
+    </div>
+    <div class="auth-footer">
+      Droguería y Distribuidora Sánchez Pharma E.I.R.L. · Chiclayo, Perú
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     APP SHELL
+══════════════════════════════════════════════════ -->
+<div id="appShell">
+
+  <!-- HEADER -->
+  <header class="hdr">
+    <div class="hdr-logo-box">
+      <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <rect width="60" height="60" rx="12" fill="#1a7a4a"/>
+        <rect x="11" y="24" width="38" height="12" rx="3.5" fill="white" opacity=".95"/>
+        <rect x="24" y="11" width="12" height="38" rx="3.5" fill="white" opacity=".95"/>
+        <circle cx="30" cy="30" r="4" fill="#1a7a4a"/>
+      </svg>
+    </div>
+    <div class="hdr-brand">
+      <div class="hdr-brand-name">Sánchez Pharma</div>
+      <div class="hdr-brand-sub">Control de Inventario · Red de Boticas</div>
+    </div>
+    <div class="hdr-right">
+      <div class="hdr-live"><div class="dot-live"></div>En vivo</div>
+      <div class="hdr-user-info" style="text-align:right">
+        <div class="hdr-user-name" id="hdrUserName">—</div>
+        <div class="hdr-user-rol" id="hdrUserRol">—</div>
+      </div>
+      <div class="hdr-avatar" id="hdrAvatar">?</div>
+      <button class="btn-logout" onclick="doLogout()">Salir</button>
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav" id="mainNav">
+    <button class="nav-btn active" onclick="goTo('sDashboard',this)">
+      <span>📊</span> Dashboard
+    </button>
+    <button class="nav-btn" onclick="goTo('sIncidencias',this)">
+      <span>📋</span> Incidencias
+    </button>
+    <button class="nav-btn" onclick="goTo('sTraslados',this)">
+      <span>🔄</span> Traslados
+    </button>
+    <button class="nav-btn nav-ops" onclick="goTo('sReportes',this)" style="display:none">
+      <span>📥</span> Reportes
+    </button>
+    <button class="nav-btn nav-adm" onclick="goTo('sUsuarios',this)" style="display:none">
+      <span>👥</span> Usuarios
+    </button>
+    <button class="nav-btn nav-adm" onclick="goTo('sAuditoria',this)" style="display:none">
+      <span>🔍</span> Auditoría
+    </button>
+  </nav>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="main">
+
+    <!-- ══════════ DASHBOARD ══════════ -->
+    <section class="section active" id="sDashboard">
+
+      <div id="cfgAlert" class="cfg-alert" style="display:none">
+        ⚙️ <span id="cfgMsg"></span>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi verde">
+          <div class="kpi-icon">📦</div>
+          <div class="kpi-lbl">Total Incidencias</div>
+          <div class="kpi-val" id="kTotal">—</div>
+        </div>
+        <div class="kpi rojo">
+          <div class="kpi-icon">⚠️</div>
+          <div class="kpi-lbl">Vencidos</div>
+          <div class="kpi-val" id="kVencido">—</div>
+        </div>
+        <div class="kpi ambar">
+          <div class="kpi-icon">⏰</div>
+          <div class="kpi-lbl">Próx. Vencer</div>
+          <div class="kpi-val" id="kProximo">—</div>
+        </div>
+        <div class="kpi naranja">
+          <div class="kpi-icon">📉</div>
+          <div class="kpi-lbl">Mermas</div>
+          <div class="kpi-val" id="kMerma">—</div>
+        </div>
+        <div class="kpi morado">
+          <div class="kpi-icon">🔻</div>
+          <div class="kpi-lbl">Bajas</div>
+          <div class="kpi-val" id="kBaja">—</div>
+        </div>
+        <div class="kpi azul">
+          <div class="kpi-icon">📈</div>
+          <div class="kpi-lbl">Sobrestock</div>
+          <div class="kpi-val" id="kSobre">—</div>
+        </div>
+      </div>
+
+      <!-- Grids por botica y laboratorio -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px" id="dashGrids">
+        <div class="card">
+          <div class="card-hdr"><div class="card-title">🏪 Por Botica</div></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Botica</th><th>Incidencias</th><th>Vencidos</th><th>Pendientes</th></tr></thead>
+              <tbody id="tbBotica"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hdr"><div class="card-title">🧪 Por Laboratorio</div></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Laboratorio</th><th>Items</th><th>Stock total</th></tr></thead>
+              <tbody id="tbLab"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Últimas incidencias -->
+      <div class="card">
+        <div class="card-hdr"><div class="card-title">🕐 Últimas incidencias registradas</div></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Botica</th><th>Producto</th><th>Tipo</th><th>Estado</th><th>Fecha</th></tr></thead>
+            <tbody id="tbRecientes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ INCIDENCIAS ══════════ -->
+    <section class="section" id="sIncidencias">
+
+      <!-- Toolbar de filtros -->
+      <div class="toolbar">
+        <div class="search-box">
+          <input type="text" id="srchInc" placeholder="Buscar producto, código, lote, laboratorio..." oninput="filtrarIncidencias()">
+        </div>
+        <select class="filter-sel" id="fBotica" onchange="filtrarIncidencias()">
+          <option value="">Todas las boticas</option>
+        </select>
+        <select class="filter-sel" id="fTipo" onchange="filtrarIncidencias()">
+          <option value="">Todos los tipos</option>
+          <option>Sobrestock</option>
+          <option>Próximo a Vencer</option>
+          <option>Vencido</option>
+          <option>Merma</option>
+          <option>Baja</option>
+        </select>
+        <select class="filter-sel" id="fEstado" onchange="filtrarIncidencias()">
+          <option value="">Todos los estados</option>
+          <option>Pendiente</option>
+          <option>En revisión</option>
+          <option>Atendido</option>
+          <option>Cerrado</option>
+        </select>
+        <button class="btn btn-primary" id="btnNuevaInc" onclick="toggleFormInline()">
+          ＋ Nueva incidencia
+        </button>
+      </div>
+
+      <!-- Formulario inline -->
+      <div id="inlineFormWrap" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+          <div style="font-size:14px;font-weight:800;color:var(--green-1)">
+            ＋ Registrar nueva incidencia
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="toggleFormInline()">✕ Cancelar</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:14px">
+          <div class="form-field" id="inlineFieldBotica">
+            <label>Botica *</label>
+            <select id="ilBotica" class="form-field-input"></select>
+          </div>
+          <div class="form-field">
+            <label>Tipo de incidencia *</label>
+            <select id="ilTipo" class="form-field-input">
+              <option value="">Seleccionar...</option>
+              <option>Sobrestock</option>
+              <option>Próximo a Vencer</option>
+              <option>Vencido</option>
+              <option>Merma</option>
+              <option>Baja</option>
+            </select>
+          </div>
+          <div class="form-field" style="position:relative">
+            <label>Código</label>
+            <input type="text" id="ilCodigo" placeholder="Ej: 001234" autocomplete="off" oninput="buscarProducto(this.value)">
+            <div id="autocompleteList"></div>
+          </div>
+          <div class="form-field">
+            <label>Producto *</label>
+            <input type="text" id="ilProducto" placeholder="Nombre del producto">
+          </div>
+          <div class="form-field">
+            <label>Laboratorio</label>
+            <input type="text" id="ilLab" placeholder="Nombre del laboratorio" list="labsList">
+            <datalist id="labsList">
+              <option>AC Farma</option><option>Farmindustria</option><option>Medifarma</option>
+              <option>Teva</option><option>Portugal</option><option>Laboratorios Torent</option>
+              <option>Merck</option><option>Bayer</option><option>Grünenthal</option><option>Otros</option>
+            </datalist>
+          </div>
+          <div class="form-field">
+            <label>Stock (unidades)</label>
+            <input type="number" id="ilStock" placeholder="0" min="0">
+          </div>
+          <div class="form-field">
+            <label>Lote</label>
+            <input type="text" id="ilLote" placeholder="Nro. de lote">
+          </div>
+          <div class="form-field">
+            <label>Registro Sanitario</label>
+            <input type="text" id="ilRS" placeholder="Reg. sanitario">
+          </div>
+          <div class="form-field">
+            <label>Fecha de vencimiento</label>
+            <input type="date" id="ilFechaVenc">
+          </div>
+          <div class="form-field">
+            <label>Estado</label>
+            <select id="ilEstado">
+              <option>Pendiente</option>
+              <option>En revisión</option>
+              <option>Atendido</option>
+              <option>Cerrado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field" style="margin-bottom:16px">
+          <label>Comentario / Observación</label>
+          <textarea id="ilComentario" placeholder="Detalle de la incidencia..." rows="2"></textarea>
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn btn-outline" onclick="toggleFormInline()">Cancelar</button>
+          <button class="btn btn-primary" onclick="guardarInlineInc()">💾 Guardar incidencia</button>
+        </div>
+      </div>
+
+      <!-- Tabla de incidencias -->
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title" id="incCount">📋 Incidencias</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" onclick="exportExcel(false)">⬇ Excel (filtrado)</button>
+            <button class="btn btn-outline btn-sm nav-ops" onclick="exportExcel(true)" style="display:none">⬇ Excel (completo)</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th>Botica</th><th>Código</th><th>Producto</th><th>Laboratorio</th>
+              <th>Stock</th><th>Tipo</th><th>Estado</th><th>F. Venc.</th>
+              <th>Registrado por</th><th>F. Registro</th><th>Acciones</th>
+            </tr></thead>
+            <tbody id="tbInc"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ TRASLADOS ══════════ -->
+    <section class="section" id="sTraslados">
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title">🔄 Sugerencias de redistribución de inventario</div>
+          <button class="btn btn-outline btn-sm" onclick="calcTraslados()">🔄 Recalcular</button>
+        </div>
+        <div class="card-body" id="trasladosWrap">
+          <div class="empty"><div class="empty-icon">🔄</div><p>Calculando sugerencias...</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ REPORTES ══════════ -->
+    <section class="section nav-ops" id="sReportes">
+      <div class="card">
+        <div class="card-hdr"><div class="card-title">📥 Exportar reportes</div></div>
+        <div class="card-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+          <div class="reporte-card">
+            <div class="reporte-card-icon">📊</div>
+            <div class="reporte-card-title">Reporte completo</div>
+            <div class="reporte-card-desc">Todas las incidencias de todas las boticas sin filtro.</div>
+            <button class="btn btn-primary btn-sm" style="margin-top:14px" onclick="exportExcel(true)">⬇ Descargar Excel</button>
+          </div>
+          <div class="reporte-card">
+            <div class="reporte-card-icon">🔍</div>
+            <div class="reporte-card-title">Reporte filtrado</div>
+            <div class="reporte-card-desc">Exporta los datos con los filtros activos del módulo de incidencias.</div>
+            <button class="btn btn-outline btn-sm" style="margin-top:14px" onclick="exportExcel(false)">⬇ Descargar Excel</button>
+          </div>
+          <div class="reporte-card">
+            <div class="reporte-card-icon">🖨️</div>
+            <div class="reporte-card-title">Dashboard ejecutivo</div>
+            <div class="reporte-card-desc">Imprime o guarda como PDF el resumen de KPIs y boticas.</div>
+            <button class="btn btn-ambar btn-sm" style="margin-top:14px" onclick="window.print()">Imprimir / PDF</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ USUARIOS ══════════ -->
+    <section class="section nav-adm" id="sUsuarios">
+      <div class="toolbar">
+        <div style="flex:1;font-weight:800;font-size:15px;color:var(--txt-1)">👥 Gestión de usuarios</div>
+        <button class="btn btn-primary" onclick="abrirModalUsuario()">＋ Nuevo usuario</button>
+      </div>
+      <div id="usuariosWrap">
+        <div class="empty"><div class="empty-icon">👥</div><p>Cargando usuarios...</p></div>
+      </div>
+    </section>
+
+    <!-- ══════════ AUDITORÍA ══════════ -->
+    <section class="section nav-adm" id="sAuditoria">
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title">🔍 Historial de auditoría</div>
+          <span style="font-size:11.5px;color:var(--txt-3);font-weight:500">Últimos 100 eventos</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Usuario</th><th>Acción</th><th>Módulo</th><th>Detalle</th><th>Fecha</th></tr></thead>
+            <tbody id="tbAudit"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div><!-- /appShell -->
+
+<!-- ══════════════════════════════════════════════════
+     MODAL INCIDENCIA
+══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalInc">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div class="modal-title" id="modalIncTitle">Editar incidencia</div>
+      <button class="modal-close" onclick="cerrarModal('modalInc')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field" id="fieldBoticaInc">
+          <label>Botica *</label>
+          <select id="incBotica"></select>
+        </div>
+        <div class="form-field">
+          <label>Tipo de incidencia *</label>
+          <select id="incTipo">
+            <option value="">Seleccionar...</option>
+            <option>Sobrestock</option>
+            <option>Próximo a Vencer</option>
+            <option>Vencido</option>
+            <option>Merma</option>
+            <option>Baja</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Código</label>
+          <input type="text" id="incCodigo" placeholder="Código del producto">
+        </div>
+        <div class="form-field">
+          <label>Producto *</label>
+          <input type="text" id="incProducto" placeholder="Nombre del producto">
+        </div>
+        <div class="form-field">
+          <label>Laboratorio</label>
+          <input type="text" id="incLab" placeholder="Nombre del laboratorio">
+        </div>
+        <div class="form-field">
+          <label>Stock (unidades)</label>
+          <input type="number" id="incStock" placeholder="0" min="0">
+        </div>
+        <div class="form-field">
+          <label>Lote</label>
+          <input type="text" id="incLote" placeholder="Nro. de lote">
+        </div>
+        <div class="form-field">
+          <label>Registro Sanitario</label>
+          <input type="text" id="incRS" placeholder="Reg. sanitario">
+        </div>
+        <div class="form-field">
+          <label>Fecha de vencimiento</label>
+          <input type="date" id="incFechaVenc">
+        </div>
+        <div class="form-field">
+          <label>Estado</label>
+          <select id="incEstado">
+            <option>Pendiente</option>
+            <option>En revisión</option>
+            <option>Atendido</option>
+            <option>Cerrado</option>
+          </select>
+        </div>
+        <div class="form-field form-full">
+          <label>Comentario / Observación</label>
+          <textarea id="incComentario" placeholder="Detalle de la incidencia..."></textarea>
+        </div>
+        <div class="form-field form-full">
+          <label>Evidencia fotográfica (máx. 5 fotos)</label>
+          <input type="file" id="incFotos" multiple accept="image/*">
+          <div id="fotosPreview" class="imgs-wrap"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modalInc')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarIncidencia()">💾 Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL DETALLE
+══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalDetalle">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div class="modal-title">🔎 Detalle de incidencia</div>
+      <button class="modal-close" onclick="cerrarModal('modalDetalle')">✕</button>
+    </div>
+    <div class="modal-body" id="detalleBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modalDetalle')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL USUARIO
+══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalUser">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-hdr">
+      <div class="modal-title">👤 Crear nuevo usuario</div>
+      <button class="modal-close" onclick="cerrarModal('modalUser')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--ambar-bg);border:1.5px solid var(--ambar-border);border-radius:8px;padding:12px 14px;margin-bottom:18px;font-size:12.5px;color:var(--ambar);font-weight:500">
+        ⚠️ El usuario recibirá un correo de confirmación. Puedes desactivar esto en Supabase → Authentication → Providers.
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Nombre completo *</label>
+          <input type="text" id="uNombre" placeholder="Nombre completo">
+        </div>
+        <div class="form-field">
+          <label>Correo electrónico *</label>
+          <input type="email" id="uCorreo" placeholder="correo@empresa.com">
+        </div>
+        <div class="form-field">
+          <label>Contraseña *</label>
+          <input type="password" id="uPass" placeholder="Mín. 6 caracteres">
+        </div>
+        <div class="form-field">
+          <label>Rol *</label>
+          <select id="uRol" onchange="toggleBoticaField()">
+            <option value="">Seleccionar...</option>
+            <option value="gerencia">Gerencia (Administrador)</option>
+            <option value="operaciones">Operaciones (Jefe de Boticas)</option>
+            <option value="botica">Botica</option>
+          </select>
+        </div>
+        <div class="form-field form-full" id="fieldUserBotica" style="display:none">
+          <label>Botica asignada *</label>
+          <select id="uBotica"><option value="">Seleccionar botica...</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modalUser')">Cancelar</button>
+      <button class="btn btn-primary" onclick="crearUsuario()">Crear usuario</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     JAVASCRIPT — SISTEMA LIMPIO
+══════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════════
+// ⚙️  CONFIGURACIÓN SUPABASE
+//     Reemplaza estos valores con los de tu nuevo proyecto
+// ══════════════════════════════════════════════════
+const SUPABASE_URL = 'https://TU_PROYECTO.supabase.co';
+const SUPABASE_KEY = 'TU_ANON_KEY_PUBLICA';
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false
+  }
+});
+
+// ══════════════════════════════════════════════════
+// CONSTANTES
+// ══════════════════════════════════════════════════
+const BOTICAS_OFICIALES = [
+  'INCAS','UNION','LIBERTAD','LA VICTORIA','VILLAREAL',
+  'L1','L2','L3','PLAZA CIVICA','FORTALEZA POMALCA','LIBERTAD POMALCA'
+];
+
+const ROL_LABEL = {
+  gerencia:   'GERENCIA',
+  operaciones:'OPERACIONES',
+  botica:     'BOTICA'
+};
+
+// ══════════════════════════════════════════════════
+// ESTADO GLOBAL
+// ══════════════════════════════════════════════════
+let SESSION      = null;
+let PERFIL       = null;
+let BOTICAS      = [];
+let ALL_INC      = [];
+let FILTERED_INC = [];
+let EDIT_ID      = null;
+let rtChannel    = null;
+
+// ══════════════════════════════════════════════════
+// DOMContentLoaded
+// ══════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+
+  // Preview de fotos en modal
+  document.getElementById('incFotos')?.addEventListener('change', function () {
+    const prev = document.getElementById('fotosPreview');
+    prev.innerHTML = '';
+    Array.from(this.files).slice(0, 5).forEach(file => {
+      const r = new FileReader();
+      r.onload = e => {
+        const img = document.createElement('img');
+        img.src = e.target.result;
+        img.className = 'img-thumb';
+        prev.appendChild(img);
+      };
+      r.readAsDataURL(file);
+    });
+  });
+
+  // Cerrar autocomplete al hacer click fuera
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#ilCodigo') && !e.target.closest('#autocompleteList')) {
+      const ac = document.getElementById('autocompleteList');
+      if (ac) ac.style.display = 'none';
+    }
+  });
+
+  // Verificar configuración de Supabase
+  if (SUPABASE_URL.includes('TU_PROYECTO')) {
+    const alert = document.getElementById('cfgAlert');
+    const msg   = document.getElementById('cfgMsg');
+    if (alert && msg) {
+      alert.style.display = 'flex';
+      msg.textContent = 'Configura SUPABASE_URL y SUPABASE_KEY en el código antes de usar el sistema.';
+    }
+    document.getElementById('authScreen').style.display = 'flex';
+    return;
+  }
+
+  // Recuperar sesión activa
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { await onLogin(session); return; }
+  } catch(e) {
+    console.warn('Sin sesión activa:', e.message);
+  }
+
+  document.getElementById('authScreen').style.display = 'flex';
+
+  sb.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' && session && !SESSION) await onLogin(session);
+    if (event === 'SIGNED_OUT') {
+      SESSION = null; PERFIL = null;
+      document.getElementById('authScreen').style.display = 'flex';
+      document.getElementById('appShell').classList.remove('visible');
+    }
+    if (event === 'TOKEN_REFRESHED' && session) SESSION = session;
+  });
+});
+
+// ══════════════════════════════════════════════════
+// AUTENTICACIÓN
+// ══════════════════════════════════════════════════
+async function doLogin() {
+  const email  = document.getElementById('loginEmail').value.trim();
+  const pass   = document.getElementById('loginPass').value;
+  const errEl  = document.getElementById('authErr');
+  const btn    = document.getElementById('btnLogin');
+  errEl.style.display = 'none';
+
+  if (!email || !pass) { mostrarAuthErr('Completa todos los campos.'); return; }
+
+  btn.textContent = 'Iniciando sesión...'; btn.disabled = true;
+
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+    if (error) throw error;
+    await onLogin(data.session);
+  } catch(e) {
+    btn.textContent = 'Iniciar sesión'; btn.disabled = false;
+    mostrarAuthErr(
+      e.message.includes('Invalid login') || e.message.includes('Invalid credentials')
+        ? 'Correo o contraseña incorrectos.'
+        : e.message.includes('Email not confirmed')
+        ? 'Correo no verificado. Contacta al administrador.'
+        : e.message
+    );
+  }
+}
+
+function mostrarAuthErr(msg) {
+  const el  = document.getElementById('authErr');
+  const btn = document.getElementById('btnLogin');
+  el.textContent = msg; el.style.display = 'block';
+  if (btn) { btn.textContent = 'Iniciar sesión'; btn.disabled = false; }
+}
+
+async function doLogout() {
+  if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
+  await sb.auth.signOut();
+  SESSION = null; PERFIL = null; ALL_INC = []; BOTICAS = [];
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('appShell').classList.remove('visible');
+}
+
+async function onLogin(session) {
+  SESSION = session;
+  let perfil = null;
+
+  try {
+    const { data, error } = await sb.from('perfiles')
+      .select('*, boticas(id, nombre)')
+      .eq('auth_user_id', session.user.id)
+      .single();
+    if (!error) perfil = data;
+  } catch(e) { console.warn('Error perfil:', e.message); }
+
+  // Crear perfil si no existe
+  if (!perfil) {
+    try {
+      const meta = session.user.user_metadata || {};
+      const { data } = await sb.from('perfiles').upsert({
+        auth_user_id: session.user.id,
+        correo:  session.user.email,
+        nombre:  meta.nombre || session.user.email,
+        rol:     meta.rol    || 'botica',
+        activo:  true
+      }, { onConflict: 'auth_user_id' }).select('*, boticas(id, nombre)').single();
+      perfil = data;
+    } catch(e) { console.warn('Error creando perfil:', e.message); }
+  }
+
+  PERFIL = perfil;
+
+  // Ocultar login, mostrar app
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('appShell').classList.add('visible');
+
+  // Header
+  const displayName = perfil?.nombre || session.user.email;
+  document.getElementById('hdrAvatar').textContent    = displayName.substring(0,2).toUpperCase();
+  document.getElementById('hdrUserName').textContent  = displayName;
+  document.getElementById('hdrUserRol').textContent   = ROL_LABEL[perfil?.rol] || (perfil?.rol || '').toUpperCase();
+
+  // Nav + datos
+  configNav(perfil?.rol);
+  await cargarBoticas();
+  await cargarIncidencias();
+  renderDashboard();
+  suscribirRealtime();
+}
+
+// ══════════════════════════════════════════════════
+// NAVEGACIÓN
+// ══════════════════════════════════════════════════
+function configNav(rol) {
+  const esOps = ['operaciones','gerencia'].includes(rol);
+  const esAdm = rol === 'gerencia';
+
+  document.querySelectorAll('.nav-ops').forEach(el => el.style.display = esOps ? '' : 'none');
+  document.querySelectorAll('.nav-adm').forEach(el => el.style.display = esAdm ? '' : 'none');
+
+  // Filtro botica: ocultar para rol botica
+  const fBotica = document.getElementById('fBotica');
+  if (fBotica) fBotica.style.display = rol === 'botica' ? 'none' : '';
+
+  // Botón nueva incidencia: ocultar para operaciones
+  const btnNueva = document.getElementById('btnNuevaInc');
+  if (btnNueva) btnNueva.style.display = rol !== 'operaciones' ? '' : 'none';
+
+  // Exportar todo: solo ops+
+  document.querySelectorAll('.nav-ops').forEach(el => el.style.display = esOps ? '' : 'none');
+}
+
+function goTo(sectionId, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(sectionId)?.classList.add('active');
+  btn?.classList.add('active');
+  if (sectionId === 'sTraslados')  calcTraslados();
+  if (sectionId === 'sUsuarios')   cargarUsuarios();
+  if (sectionId === 'sAuditoria')  cargarAuditoria();
+}
+
+// ══════════════════════════════════════════════════
+// BOTICAS
+// ══════════════════════════════════════════════════
+async function cargarBoticas() {
+  try {
+    const { data, error } = await sb.from('boticas').select('id, nombre, activo').order('nombre');
+    if (error) throw error;
+    BOTICAS = (data || []).filter(b => b.activo !== false);
+  } catch(e) {
+    console.warn('Fallback boticas oficiales:', e.message);
+    BOTICAS = BOTICAS_OFICIALES.map((n, i) => ({ id: String(i + 1), nombre: n }));
+  }
+
+  ['fBotica', 'incBotica', 'uBotica'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const isFilter = id === 'fBotica';
+    sel.innerHTML = isFilter ? '<option value="">Todas las boticas</option>' : '<option value="">Seleccionar...</option>';
+    BOTICAS.forEach(b => {
+      const o = document.createElement('option');
+      o.value = b.id; o.textContent = b.nombre;
+      if (PERFIL?.rol === 'botica' && PERFIL?.botica_id === b.id && !isFilter) o.selected = true;
+      sel.appendChild(o);
+    });
+  });
+
+  if (PERFIL?.rol === 'botica') {
+    const incBo = document.getElementById('incBotica');
+    if (incBo) incBo.disabled = true;
+    const fb = document.getElementById('fieldBoticaInc');
+    if (fb) fb.style.display = 'none';
+  }
+}
+
+// ══════════════════════════════════════════════════
+// FORMULARIO INLINE
+// ══════════════════════════════════════════════════
+function toggleFormInline() {
+  const wrap    = document.getElementById('inlineFormWrap');
+  const visible = wrap.style.display === 'block';
+  wrap.style.display = visible ? 'none' : 'block';
+
+  if (!visible) {
+    limpiarInlineForm();
+    const sel = document.getElementById('ilBotica');
+    sel.innerHTML = '<option value="">Seleccionar...</option>';
+    BOTICAS.forEach(b => {
+      const o = document.createElement('option');
+      o.value = b.id; o.textContent = b.nombre;
+      if (PERFIL?.rol === 'botica' && PERFIL?.botica_id === b.id) o.selected = true;
+      sel.appendChild(o);
+    });
+    if (PERFIL?.rol === 'botica') {
+      sel.disabled = true;
+      document.getElementById('inlineFieldBotica').style.display = 'none';
+    }
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function limpiarInlineForm() {
+  ['ilCodigo','ilProducto','ilLab','ilStock','ilLote','ilRS','ilComentario'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('ilBotica').value    = '';
+  document.getElementById('ilBotica').disabled = false;
+  document.getElementById('ilTipo').value      = '';
+  document.getElementById('ilEstado').value    = 'Pendiente';
+  document.getElementById('ilFechaVenc').value = '';
+  document.getElementById('inlineFieldBotica').style.display = '';
+}
+
+async function guardarInlineInc() {
+  const boticaId = PERFIL?.rol === 'botica'
+    ? PERFIL.botica_id
+    : document.getElementById('ilBotica').value;
+  const producto = document.getElementById('ilProducto').value.trim();
+  const tipo     = document.getElementById('ilTipo').value;
+
+  if (!boticaId) { toast('Selecciona la botica.', 'error'); return; }
+  if (!producto)  { toast('El nombre del producto es obligatorio.', 'error'); return; }
+  if (!tipo)      { toast('Selecciona el tipo de incidencia.', 'error'); return; }
+
+  const payload = {
+    botica_id:          boticaId,
+    perfil_id:          PERFIL?.id || null,
+    codigo_producto:    document.getElementById('ilCodigo').value.trim() || null,
+    producto,
+    laboratorio:        document.getElementById('ilLab').value.trim() || null,
+    stock:              document.getElementById('ilStock').value ? Number(document.getElementById('ilStock').value) : null,
+    lote:               document.getElementById('ilLote').value.trim() || null,
+    registro_sanitario: document.getElementById('ilRS').value.trim() || null,
+    fecha_vencimiento:  document.getElementById('ilFechaVenc').value || null,
+    tipo_incidencia:    tipo,
+    estado:             document.getElementById('ilEstado').value,
+    comentario:         document.getElementById('ilComentario').value.trim() || null,
+    fecha_registro:     new Date().toISOString()
+  };
+
+  try {
+    const { error } = await sb.from('incidencias').insert(payload);
+    if (error) throw error;
+    await registrarAudit('REGISTRAR', 'Incidencias', `${producto} · ${tipo}`);
+    toggleFormInline();
+    toast('✅ Incidencia registrada correctamente.', 'success');
+    await cargarIncidencias();
+    renderDashboard();
+  } catch(e) {
+    toast('Error al guardar: ' + (e.message || 'Error desconocido'), 'error');
+  }
+}
+
+// Autocomplete por código
+function buscarProducto(val) {
+  const ac = document.getElementById('autocompleteList');
+  if (!val || val.length < 2) { ac.style.display = 'none'; return; }
+
+  const term = val.toLowerCase();
+  const resultados = ALL_INC.filter(r =>
+    r.codigo_producto && r.codigo_producto.toLowerCase().includes(term)
+  );
+  const unicos = [...new Map(resultados.map(r => [r.codigo_producto, r])).values()].slice(0, 8);
+
+  if (!unicos.length) { ac.style.display = 'none'; return; }
+
+  ac.innerHTML = unicos.map(r => `
+    <div class="ac-item" onclick="seleccionarProducto('${esc(r.codigo_producto||'')}','${esc(r.producto||'')}','${esc(r.laboratorio||'')}')">
+      <div>${esc(r.producto || '—')}</div>
+      <div class="ac-code">${esc(r.codigo_producto || '—')}</div>
+    </div>`).join('');
+  ac.style.display = 'block';
+}
+
+function seleccionarProducto(codigo, producto, lab) {
+  document.getElementById('ilCodigo').value  = codigo;
+  document.getElementById('ilProducto').value = producto;
+  document.getElementById('ilLab').value      = lab;
+  document.getElementById('autocompleteList').style.display = 'none';
+}
+
+// ══════════════════════════════════════════════════
+// INCIDENCIAS — CRUD
+// ══════════════════════════════════════════════════
+async function cargarIncidencias() {
+  try {
+    let query = sb.from('incidencias')
+      .select(`*, boticas(id, nombre), perfiles(id, nombre, correo)`)
+      .order('fecha_registro', { ascending: false });
+
+    if (PERFIL?.rol === 'botica' && PERFIL?.botica_id) {
+      query = query.eq('botica_id', PERFIL.botica_id);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    ALL_INC      = data || [];
+    FILTERED_INC = [...ALL_INC];
+    renderTablaIncidencias(FILTERED_INC);
+  } catch(e) {
+    toast('Error cargando incidencias: ' + e.message, 'error');
+    ALL_INC = []; FILTERED_INC = [];
+    renderTablaIncidencias([]);
+  }
+}
+
+function filtrarIncidencias() {
+  const srch    = (document.getElementById('srchInc').value || '').toLowerCase();
+  const botica  = document.getElementById('fBotica')?.value  || '';
+  const tipo    = document.getElementById('fTipo').value    || '';
+  const estado  = document.getElementById('fEstado').value  || '';
+
+  FILTERED_INC = ALL_INC.filter(r => {
+    if (botica && r.botica_id !== botica)             return false;
+    if (tipo   && r.tipo_incidencia !== tipo)          return false;
+    if (estado && r.estado !== estado)                 return false;
+    if (srch) {
+      const hay = [r.codigo_producto, r.producto, r.laboratorio, r.lote, r.boticas?.nombre]
+        .filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(srch)) return false;
+    }
+    return true;
+  });
+
+  renderTablaIncidencias(FILTERED_INC);
+}
+
+function renderTablaIncidencias(data) {
+  document.getElementById('incCount').textContent = `📋 Incidencias (${data.length})`;
+  const tb = document.getElementById('tbInc');
+
+  if (!data.length) {
+    tb.innerHTML = `<tr><td colspan="11">
+      <div class="empty"><div class="empty-icon">📋</div><p>No hay incidencias con los filtros actuales.</p></div>
+    </td></tr>`;
+    return;
+  }
+
+  const canEdit   = ['gerencia','operaciones'].includes(PERFIL?.rol);
+  const canDelete = PERFIL?.rol === 'gerencia';
+
+  tb.innerHTML = data.map(r => {
+    const fv    = r.fecha_vencimiento
+      ? new Date(r.fecha_vencimiento + 'T00:00:00').toLocaleDateString('es-PE') : '—';
+    const fr    = new Date(r.fecha_registro).toLocaleDateString('es-PE');
+    const regPor = r.perfiles?.nombre || r.perfiles?.correo || '—';
+    return `<tr>
+      <td style="font-weight:700;color:var(--green-1)">${esc(r.boticas?.nombre || '?')}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--txt-3)">${esc(r.codigo_producto || '—')}</td>
+      <td style="font-size:12.5px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.producto)}">${esc(r.producto || '—')}</td>
+      <td style="font-size:12px">${esc(r.laboratorio || '—')}</td>
+      <td style="font-family:var(--mono);text-align:right">${r.stock != null ? r.stock : '—'}</td>
+      <td>${badgeTipo(r.tipo_incidencia)}</td>
+      <td>${badgeEstado(r.estado)}</td>
+      <td style="font-family:var(--mono);font-size:11px">${fv}</td>
+      <td style="font-size:11.5px;color:var(--txt-3)">${esc(regPor)}</td>
+      <td style="font-family:var(--mono);font-size:11px">${fr}</td>
+      <td>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-outline btn-sm" onclick="verDetalle('${r.id}')" title="Ver detalle">👁</button>
+          ${canEdit   ? `<button class="btn btn-outline btn-sm" onclick="editarInc('${r.id}')" title="Editar">✎</button>` : ''}
+          ${canDelete ? `<button class="btn btn-danger  btn-sm" onclick="eliminarInc('${r.id}')" title="Eliminar">✕</button>` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function badgeTipo(t) {
+  const map = {
+    'Vencido':          'b-vencido',
+    'Próximo a Vencer': 'b-proximo',
+    'Sobrestock':       'b-sobrestock',
+    'Sobre Stock':      'b-sobrestock',
+    'Merma':            'b-merma',
+    'Baja':             'b-baja',
+  };
+  return `<span class="badge ${map[t] || 'b-revision'}">${esc(t || '?')}</span>`;
+}
+
+function badgeEstado(e) {
+  const map = {
+    'Pendiente':   'b-pendiente',
+    'En revisión': 'b-revision',
+    'Atendido':    'b-atendido',
+    'Cerrado':     'b-cerrado',
+    'Resuelto':    'b-resuelto'
+  };
+  return `<span class="badge ${map[e] || ''}">${esc(e || '?')}</span>`;
+}
+
+function editarInc(id) {
+  const r = ALL_INC.find(x => x.id === id);
+  if (!r) return;
+  EDIT_ID = id;
+  document.getElementById('modalIncTitle').textContent = 'Editar incidencia';
+  document.getElementById('incBotica').value    = r.botica_id || '';
+  document.getElementById('incTipo').value      = r.tipo_incidencia || '';
+  document.getElementById('incCodigo').value    = r.codigo_producto || '';
+  document.getElementById('incProducto').value  = r.producto || '';
+  document.getElementById('incLab').value       = r.laboratorio || '';
+  document.getElementById('incStock').value     = r.stock != null ? r.stock : '';
+  document.getElementById('incLote').value      = r.lote || '';
+  document.getElementById('incRS').value        = r.registro_sanitario || '';
+  document.getElementById('incFechaVenc').value = r.fecha_vencimiento || '';
+  document.getElementById('incEstado').value    = r.estado || 'Pendiente';
+  document.getElementById('incComentario').value= r.comentario || r.observacion || '';
+  document.getElementById('fotosPreview').innerHTML = '';
+  document.getElementById('modalInc').classList.add('open');
+}
+
+async function guardarIncidencia() {
+  if (!SESSION) { toast('Sesión expirada.', 'error'); return; }
+
+  const boticaId = PERFIL?.rol === 'botica'
+    ? PERFIL.botica_id
+    : document.getElementById('incBotica').value;
+  const producto = document.getElementById('incProducto').value.trim();
+  const tipo     = document.getElementById('incTipo').value;
+
+  if (!boticaId) { toast('Selecciona la botica.', 'error'); return; }
+  if (!producto)  { toast('El nombre del producto es obligatorio.', 'error'); return; }
+  if (!tipo)      { toast('Selecciona el tipo de incidencia.', 'error'); return; }
+
+  const payload = {
+    botica_id:          boticaId,
+    codigo_producto:    document.getElementById('incCodigo').value.trim() || null,
+    producto,
+    laboratorio:        document.getElementById('incLab').value.trim() || null,
+    stock:              document.getElementById('incStock').value ? Number(document.getElementById('incStock').value) : null,
+    lote:               document.getElementById('incLote').value.trim() || null,
+    registro_sanitario: document.getElementById('incRS').value.trim() || null,
+    fecha_vencimiento:  document.getElementById('incFechaVenc').value || null,
+    tipo_incidencia:    tipo,
+    estado:             document.getElementById('incEstado').value,
+    comentario:         document.getElementById('incComentario').value.trim() || null,
+  };
+
+  try {
+    if (EDIT_ID) {
+      const { error } = await sb.from('incidencias').update(payload).eq('id', EDIT_ID);
+      if (error) throw error;
+      await registrarAudit('EDITAR', 'Incidencias', `${producto} → ${tipo}`);
+      toast('✅ Incidencia actualizada.', 'success');
+    } else {
+      const { error } = await sb.from('incidencias').insert({
+        ...payload, perfil_id: PERFIL?.id || null, fecha_registro: new Date().toISOString()
+      });
+      if (error) throw error;
+      await registrarAudit('REGISTRAR', 'Incidencias', `${producto} · ${tipo}`);
+      toast('✅ Incidencia registrada.', 'success');
+    }
+    cerrarModal('modalInc');
+    EDIT_ID = null;
+    await cargarIncidencias();
+    renderDashboard();
+  } catch(e) {
+    toast('Error: ' + (e.message || 'Error desconocido'), 'error');
+  }
+}
+
+async function eliminarInc(id) {
+  if (!confirm('¿Eliminar esta incidencia? Esta acción no se puede deshacer.')) return;
+  try {
+    const r = ALL_INC.find(x => x.id === id);
+    const { error } = await sb.from('incidencias').delete().eq('id', id);
+    if (error) throw error;
+    await registrarAudit('ELIMINAR', 'Incidencias', r?.producto || id);
+    toast('✅ Incidencia eliminada.', 'success');
+    await cargarIncidencias();
+    renderDashboard();
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+  }
+}
+
+function verDetalle(id) {
+  const r = ALL_INC.find(x => x.id === id);
+  if (!r) return;
+
+  const fv  = r.fecha_vencimiento
+    ? new Date(r.fecha_vencimiento + 'T00:00:00').toLocaleDateString('es-PE') : '—';
+  const fr  = new Date(r.fecha_registro).toLocaleString('es-PE');
+  const obs = r.comentario || r.observacion || '';
+  const regPor = r.perfiles?.nombre || r.perfiles?.correo || '—';
+
+  document.getElementById('detalleBody').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px">
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">BOTICA</div>
+        <div style="font-weight:800;color:var(--green-1)">${esc(r.boticas?.nombre || '?')}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">TIPO</div>
+        ${badgeTipo(r.tipo_incidencia)}
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">ESTADO</div>
+        ${badgeEstado(r.estado)}
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">CÓDIGO</div>
+        <div style="font-family:var(--mono)">${esc(r.codigo_producto || '—')}</div>
+      </div>
+      <div style="grid-column:1/-1">
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">PRODUCTO</div>
+        <div style="font-weight:700">${esc(r.producto || '—')}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">LABORATORIO</div>
+        <div>${esc(r.laboratorio || '—')}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">STOCK</div>
+        <div style="font-family:var(--mono)">${r.stock != null ? r.stock : '—'}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">LOTE</div>
+        <div style="font-family:var(--mono)">${esc(r.lote || '—')}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">REG. SANITARIO</div>
+        <div style="font-family:var(--mono)">${esc(r.registro_sanitario || '—')}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">FECHA VENCIMIENTO</div>
+        <div style="font-family:var(--mono)">${fv}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">FECHA REGISTRO</div>
+        <div style="font-family:var(--mono);font-size:12px">${fr}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">REGISTRADO POR</div>
+        <div>${esc(regPor)}</div>
+      </div>
+      ${obs ? `<div style="grid-column:1/-1">
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:6px">COMENTARIO</div>
+        <div style="background:var(--bg);padding:10px 12px;border-radius:8px;border:1px solid var(--borde);line-height:1.6">${esc(obs)}</div>
+      </div>` : ''}
+    </div>`;
+  document.getElementById('modalDetalle').classList.add('open');
+}
+
+// ══════════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════════
+function renderDashboard() {
+  const data = ALL_INC;
+
+  document.getElementById('kTotal').textContent   = data.length;
+  document.getElementById('kVencido').textContent = data.filter(r => r.tipo_incidencia === 'Vencido').length;
+  document.getElementById('kProximo').textContent = data.filter(r => r.tipo_incidencia === 'Próximo a Vencer').length;
+  document.getElementById('kMerma').textContent   = data.filter(r => r.tipo_incidencia === 'Merma').length;
+  document.getElementById('kBaja').textContent    = data.filter(r => r.tipo_incidencia === 'Baja').length;
+  document.getElementById('kSobre').textContent   = data.filter(r => ['Sobrestock','Sobre Stock'].includes(r.tipo_incidencia)).length;
+
+  // Por botica
+  const byBotica = {};
+  data.forEach(r => {
+    const nb = r.boticas?.nombre || '?';
+    if (!byBotica[nb]) byBotica[nb] = { total: 0, venc: 0, pend: 0 };
+    byBotica[nb].total++;
+    if (r.tipo_incidencia === 'Vencido')  byBotica[nb].venc++;
+    if (r.estado === 'Pendiente')          byBotica[nb].pend++;
+  });
+  document.getElementById('tbBotica').innerHTML =
+    Object.entries(byBotica).sort((a, b) => b[1].total - a[1].total)
+    .map(([n, v]) => `<tr>
+      <td style="font-weight:700">${esc(n)}</td>
+      <td style="font-family:var(--mono);text-align:center">${v.total}</td>
+      <td style="font-family:var(--mono);text-align:center;color:var(--rojo)">${v.venc}</td>
+      <td style="font-family:var(--mono);text-align:center;color:var(--ambar)">${v.pend}</td>
+    </tr>`).join('')
+    || '<tr><td colspan="4"><div class="empty" style="padding:16px">Sin datos disponibles</div></td></tr>';
+
+  // Por laboratorio
+  const byLab = {};
+  data.forEach(r => {
+    const l = r.laboratorio || 'Sin especificar';
+    if (!byLab[l]) byLab[l] = { total: 0, stock: 0 };
+    byLab[l].total++;
+    byLab[l].stock += r.stock || 0;
+  });
+  document.getElementById('tbLab').innerHTML =
+    Object.entries(byLab).sort((a, b) => b[1].total - a[1].total).slice(0, 15)
+    .map(([l, v]) => `<tr>
+      <td>${esc(l)}</td>
+      <td style="font-family:var(--mono);text-align:center">${v.total}</td>
+      <td style="font-family:var(--mono);text-align:right">${v.stock.toLocaleString('es-PE')}</td>
+    </tr>`).join('')
+    || '<tr><td colspan="3"><div class="empty" style="padding:16px">Sin datos disponibles</div></td></tr>';
+
+  // Últimas 8 incidencias
+  document.getElementById('tbRecientes').innerHTML =
+    data.slice(0, 8).map(r => `<tr>
+      <td style="font-weight:700;color:var(--green-1)">${esc(r.boticas?.nombre || '?')}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.producto || '—')}</td>
+      <td>${badgeTipo(r.tipo_incidencia)}</td>
+      <td>${badgeEstado(r.estado)}</td>
+      <td style="font-family:var(--mono);font-size:11px">${new Date(r.fecha_registro).toLocaleDateString('es-PE')}</td>
+    </tr>`).join('')
+    || '<tr><td colspan="5"><div class="empty" style="padding:16px">Sin incidencias recientes</div></td></tr>';
+}
+
+// ══════════════════════════════════════════════════
+// TRASLADOS — Sugerencias automáticas
+// ══════════════════════════════════════════════════
+function calcTraslados() {
+  const wrap = document.getElementById('trasladosWrap');
+
+  // Indexar sobrestock
+  const sobreMap = {};
+  ALL_INC.filter(r => ['Sobrestock','Sobre Stock'].includes(r.tipo_incidencia)).forEach(r => {
+    const k = (r.producto || '').toLowerCase().trim();
+    if (!sobreMap[k]) sobreMap[k] = [];
+    sobreMap[k].push(r);
+  });
+
+  // Cruzar con bajas y mermas
+  const sugerencias = [];
+  ALL_INC.filter(r => r.tipo_incidencia === 'Baja' || r.tipo_incidencia === 'Merma').forEach(r => {
+    const k = (r.producto || '').toLowerCase().trim();
+    if (sobreMap[k]) {
+      sobreMap[k].forEach(s => {
+        if (s.botica_id !== r.botica_id) {
+          sugerencias.push({
+            prod:    r.producto,
+            origen:  s.boticas?.nombre || '?',
+            destino: r.boticas?.nombre || '?',
+            cant:    s.stock ?? '?',
+            tipo:    r.tipo_incidencia
+          });
+        }
+      });
+    }
+  });
+
+  if (!sugerencias.length) {
+    wrap.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">✅</div>
+        <p style="font-weight:700;margin-bottom:6px">No hay traslados sugeridos</p>
+        <p>Los traslados se generan automáticamente cuando una botica tiene sobrestock de un producto que otra tiene en baja o merma.</p>
+      </div>`;
+    return;
+  }
+
+  wrap.innerHTML = sugerencias.map(s => `
+    <div class="traslado-card">
+      <div style="font-size:28px">📦</div>
+      <div style="flex:1">
+        <div class="traslado-prod">${esc(s.prod)}</div>
+        <div class="traslado-det">Stock disponible: <strong>${s.cant}</strong> unidades · Origen: <strong>${esc(s.origen)}</strong></div>
+      </div>
+      <div class="traslado-arrow">→</div>
+      <div>
+        <div style="font-size:10px;color:var(--txt-3);font-weight:700;text-transform:uppercase;margin-bottom:3px">DESTINO</div>
+        <div style="font-weight:800;color:var(--ambar)">${esc(s.destino)}</div>
+      </div>
+      <span class="badge b-sobrestock">Sugerido</span>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════════════════
+// USUARIOS
+// ══════════════════════════════════════════════════
+async function cargarUsuarios() {
+  const wrap = document.getElementById('usuariosWrap');
+  try {
+    const { data, error } = await sb.from('perfiles')
+      .select('*, boticas(nombre)')
+      .order('fecha_creacion', { ascending: false });
+    if (error) throw error;
+
+    if (!data?.length) {
+      wrap.innerHTML = '<div class="empty"><div class="empty-icon">👥</div><p>Sin usuarios registrados</p></div>';
+      return;
+    }
+
+    const rolClass = { gerencia: 'b-gerencia', operaciones: 'b-operaciones', botica: 'b-botica' };
+
+    wrap.innerHTML = data.map(u => `
+      <div class="user-card" style="${u.activo === false ? 'opacity:.5' : ''}">
+        <div class="user-avatar">${(u.nombre || u.correo || '?').substring(0, 2).toUpperCase()}</div>
+        <div class="user-info">
+          <div class="user-name">${esc(u.nombre || u.correo || '?')}</div>
+          <div class="user-meta">${esc(u.correo || '—')} · ${esc(u.boticas?.nombre || 'Acceso global')}</div>
+        </div>
+        <span class="badge ${rolClass[u.rol] || 'b-revision'}">${(u.rol || '?').toUpperCase()}</span>
+        ${PERFIL?.rol === 'gerencia' ? `
+          ${u.activo !== false
+            ? `<button class="btn btn-danger btn-sm" onclick="toggleUsuario('${u.id}',false)">Desactivar</button>`
+            : `<button class="btn btn-ambar btn-sm"  onclick="toggleUsuario('${u.id}',true)">Activar</button>`}` : ''}
+      </div>`).join('');
+  } catch(e) {
+    toast('Error cargando usuarios: ' + e.message, 'error');
+    wrap.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><p>' + esc(e.message) + '</p></div>';
+  }
+}
+
+function toggleBoticaField() {
+  const rol = document.getElementById('uRol').value;
+  document.getElementById('fieldUserBotica').style.display = rol === 'botica' ? '' : 'none';
+}
+
+function abrirModalUsuario() {
+  ['uNombre','uCorreo','uPass'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('uRol').value = '';
+  document.getElementById('fieldUserBotica').style.display = 'none';
+  document.getElementById('modalUser').classList.add('open');
+}
+
+async function crearUsuario() {
+  const nombre = document.getElementById('uNombre').value.trim();
+  const correo = document.getElementById('uCorreo').value.trim();
+  const pass   = document.getElementById('uPass').value;
+  const rol    = document.getElementById('uRol').value;
+  const botica = document.getElementById('uBotica').value;
+
+  if (!nombre || !correo || !pass || !rol)  { toast('Completa todos los campos.', 'error'); return; }
+  if (rol === 'botica' && !botica)          { toast('Selecciona la botica para este usuario.', 'error'); return; }
+  if (pass.length < 6)                      { toast('La contraseña debe tener al menos 6 caracteres.', 'error'); return; }
+
+  const btn = document.querySelector('#modalUser .btn-primary');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Creando...'; }
+
+  try {
+    const { data, error } = await sb.auth.signUp({
+      email: correo, password: pass,
+      options: { data: { nombre, rol } }
+    });
+    if (error) throw error;
+    if (!data.user) throw new Error('No se pudo crear el usuario.');
+
+    // Esperar al trigger y luego upsert del perfil
+    await new Promise(r => setTimeout(r, 1000));
+
+    const { error: pErr } = await sb.from('perfiles').upsert({
+      auth_user_id: data.user.id,
+      correo,
+      nombre,
+      rol,
+      botica_id: botica || null,
+      activo:    true,
+      fecha_creacion: new Date().toISOString()
+    }, { onConflict: 'auth_user_id' });
+    if (pErr) console.warn('Perfil upsert:', pErr.message);
+
+    await registrarAudit('CREAR_USUARIO', 'Usuarios', `${nombre} · ${rol}`);
+    cerrarModal('modalUser');
+    toast(`✅ Usuario ${nombre} creado. Debe confirmar su correo.`, 'success');
+    await cargarUsuarios();
+  } catch(e) {
+    toast('Error: ' + (e.message || 'Error desconocido'), 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Crear usuario'; }
+  }
+}
+
+async function toggleUsuario(perfilId, activo) {
+  try {
+    const { error } = await sb.from('perfiles').update({ activo }).eq('id', perfilId);
+    if (error) throw error;
+    await registrarAudit(activo ? 'ACTIVAR_USUARIO' : 'DESACTIVAR_USUARIO', 'Usuarios', perfilId);
+    toast(activo ? '✅ Usuario activado.' : '✅ Usuario desactivado.', 'success');
+    await cargarUsuarios();
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+  }
+}
+
+// ══════════════════════════════════════════════════
+// AUDITORÍA
+// ══════════════════════════════════════════════════
+async function registrarAudit(accion, modulo, detalle) {
+  if (!PERFIL) return;
+  try {
+    await sb.from('auditoria').insert({
+      usuario: PERFIL.nombre || PERFIL.correo || 'Sistema',
+      accion,
+      modulo,
+      detalle: String(detalle || '').substring(0, 250),
+      fecha:   new Date().toISOString()
+    });
+  } catch(e) {
+    console.warn('Audit error:', e.message);
+  }
+}
+
+async function cargarAuditoria() {
+  try {
+    const { data, error } = await sb.from('auditoria')
+      .select('*')
+      .order('fecha', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+
+    const tb = document.getElementById('tbAudit');
+    if (!data?.length) {
+      tb.innerHTML = '<tr><td colspan="5"><div class="empty" style="padding:16px">Sin registros de auditoría</div></td></tr>';
+      return;
+    }
+    const accionClass = { 
+      REGISTRAR: 'b-resuelto', EDITAR: 'b-sobrestock',
+      ELIMINAR:  'b-vencido',  CREAR_USUARIO: 'b-atendido',
+      ACTIVAR_USUARIO: 'b-resuelto', DESACTIVAR_USUARIO: 'b-pendiente'
+    };
+    tb.innerHTML = data.map(a => `<tr>
+      <td style="font-weight:600">${esc(a.usuario || '—')}</td>
+      <td><span class="badge ${accionClass[a.accion] || 'b-revision'}">${esc(a.accion || '—')}</span></td>
+      <td style="font-size:12px">${esc(a.modulo || '—')}</td>
+      <td style="font-size:11.5px;color:var(--txt-3);max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.detalle || '—')}</td>
+      <td style="font-family:var(--mono);font-size:11px">${new Date(a.fecha || Date.now()).toLocaleString('es-PE')}</td>
+    </tr>`).join('');
+  } catch(e) {
+    toast('Error cargando auditoría: ' + e.message, 'error');
+  }
+}
+
+// ══════════════════════════════════════════════════
+// REALTIME
+// ══════════════════════════════════════════════════
+function suscribirRealtime() {
+  if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
+
+  rtChannel = sb.channel(`inc_${Date.now()}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'incidencias' },
+      async () => {
+        await cargarIncidencias();
+        renderDashboard();
+      })
+    .subscribe(status => {
+      if (status === 'SUBSCRIBED') console.log('✅ Realtime activo');
+    });
+}
+
+// ══════════════════════════════════════════════════
+// EXPORTAR EXCEL
+// ══════════════════════════════════════════════════
+function exportExcel(todo = false) {
+  const data = todo ? ALL_INC : FILTERED_INC;
+  if (!data.length) { toast('No hay datos para exportar.', 'error'); return; }
+
+  const rows = [
+    ['DROGUERÍA Y DISTRIBUIDORA SÁNCHEZ PHARMA E.I.R.L.'],
+    ['REPORTE DE CONTROL DE INVENTARIO'],
+    [`Generado: ${new Date().toLocaleString('es-PE')}`],
+    [],
+    ['LOCAL','CÓDIGO','PRODUCTO','LABORATORIO','STOCK','LOTE','REG. SANITARIO',
+     'FEC. VENCIMIENTO','TIPO','ESTADO','COMENTARIO','FECHA REGISTRO','REGISTRADO POR']
+  ];
+  data.forEach(r => rows.push([
+    r.boticas?.nombre   || '',
+    r.codigo_producto   || '',
+    r.producto          || '',
+    r.laboratorio       || '',
+    r.stock             ?? '',
+    r.lote              || '',
+    r.registro_sanitario|| '',
+    r.fecha_vencimiento || '',
+    r.tipo_incidencia   || '',
+    r.estado            || '',
+    r.comentario || r.observacion || '',
+    new Date(r.fecha_registro).toLocaleDateString('es-PE'),
+    r.perfiles?.nombre || r.perfiles?.correo || ''
+  ]));
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:22},{wch:14},{wch:36},{wch:18},{wch:8},{wch:14},
+    {wch:18},{wch:14},{wch:18},{wch:14},{wch:30},{wch:14},{wch:22}
+  ];
+  const wb   = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'INCIDENCIAS');
+  const now  = new Date();
+  XLSX.writeFile(wb, `INCIDENCIAS_SP_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.xlsx`);
+  toast('✅ Excel descargado correctamente.', 'success');
+}
+
+// ══════════════════════════════════════════════════
+// UTILIDADES
+// ══════════════════════════════════════════════════
+function cerrarModal(id) {
+  document.getElementById(id)?.classList.remove('open');
+  if (id === 'modalInc') { EDIT_ID = null; }
+}
+
+let _toastTimer;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className   = 'toast show ' + type;
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+function esc(s) {
+  return String(s || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Teclas de acceso rápido
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['modalInc','modalUser','modalDetalle'].forEach(id => {
+      document.getElementById(id)?.classList.remove('open');
+    });
+    EDIT_ID = null;
+  }
+});
+
+// Cerrar modales al click en el overlay
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) {
+      overlay.classList.remove('open');
+      EDIT_ID = null;
+    }
+  });
+});
+</script>
+</body>
+</html>
