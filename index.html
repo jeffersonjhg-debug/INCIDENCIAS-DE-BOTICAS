@@ -2040,6 +2040,11 @@ async function crearUsuario() {
   const btn = document.querySelector('#modalUser .btn-primary');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Creando...'; }
 
+  // ─── GUARDAR SESIÓN DEL ADMIN ANTES DE CREAR ─────────────────────────────
+  // signUp en Supabase cambia automáticamente la sesión activa al nuevo usuario.
+  // Guardamos los tokens del admin para restaurarlos después.
+  const { data: { session: adminSession } } = await sb.auth.getSession();
+
   try {
     const { data, error } = await sb.auth.signUp({
       email: correo, password: pass,
@@ -2049,24 +2054,41 @@ async function crearUsuario() {
     if (!data.user) throw new Error('No se pudo crear el usuario.');
 
     // Esperar al trigger y luego upsert del perfil
-    await new Promise(r => setTimeout(r, 1000));
+    await new Promise(r => setTimeout(r, 800));
 
-    const { error: pErr } = await sb.from('perfiles').upsert({
+    // Crear/actualizar el perfil del nuevo usuario
+    const sbAdmin = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false }
+    });
+    await sbAdmin.from('perfiles').upsert({
       auth_user_id: data.user.id,
       correo,
       nombre,
       rol,
-      botica_id: botica || null,
-      activo:    true,
+      botica_id:      botica || null,
+      activo:         true,
       fecha_creacion: new Date().toISOString()
     }, { onConflict: 'auth_user_id' });
-    if (pErr) console.warn('Perfil upsert:', pErr.message);
+
+    // ─── RESTAURAR SESIÓN DEL ADMIN ──────────────────────────────────────────
+    if (adminSession?.access_token && adminSession?.refresh_token) {
+      await sb.auth.setSession({
+        access_token:  adminSession.access_token,
+        refresh_token: adminSession.refresh_token
+      });
+    }
 
     await registrarAudit('CREAR_USUARIO', 'Usuarios', `${nombre} · ${rol}`);
     cerrarModal('modalUser');
-    toast(`✅ Usuario ${nombre} creado. Debe confirmar su correo.`, 'success');
+    toast(`✅ Usuario ${nombre} creado correctamente.`, 'success');
     await cargarUsuarios();
+
   } catch(e) {
+    // Si algo falla, intentar restaurar la sesión del admin igualmente
+    if (adminSession?.access_token) {
+      try { await sb.auth.setSession({ access_token: adminSession.access_token, refresh_token: adminSession.refresh_token }); }
+      catch(_) {}
+    }
     toast('Error: ' + (e.message || 'Error desconocido'), 'error');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Crear usuario'; }
