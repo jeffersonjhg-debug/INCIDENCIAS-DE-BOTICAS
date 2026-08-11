@@ -733,7 +733,7 @@ tbody tr:last-child td { border-bottom: none; }
           <div class="card-hdr"><div class="card-title">🏪 Por Botica</div></div>
           <div class="tbl-wrap">
             <table>
-              <thead><tr><th>Botica</th><th>Incidencias</th><th>Vencidos</th><th>Pendientes</th></tr></thead>
+              <thead><tr><th>Botica</th><th>Incidencias</th><th>Sobrantes</th><th>Pendientes</th></tr></thead>
               <tbody id="tbBotica"></tbody>
             </table>
           </div>
@@ -1672,14 +1672,19 @@ function renderTablaIncidencias(data) {
 
 function badgeTipo(t) {
   const map = {
+    'Sobrante':    'b-vencido',
+    'Faltante':    'b-proximo',
+    'Sobre stock': 'b-sobrestock',
+    'Sobrestock':  'b-sobrestock',
+    'Sobre Stock': 'b-sobrestock',
+    'Cruce':       'b-merma',
+    'Merma':       'b-merma',
+    'Baja':        'b-baja',
+    // Compatibilidad con registros históricos.
     'Vencido':          'b-vencido',
-    'Próximo a Vencer': 'b-proximo',
-    'Sobrestock':       'b-sobrestock',
-    'Sobre Stock':      'b-sobrestock',
-    'Sobre stock':      'b-sobrestock',
-    'Merma':            'b-merma',
-    'Baja':             'b-baja',
+    'Próximo a Vencer': 'b-proximo'
   };
+
   return `<span class="badge ${map[t] || 'b-revision'}">${esc(t || '?')}</span>`;
 }
 
@@ -1916,60 +1921,93 @@ function abrirFoto(url) {
 // DASHBOARD
 // ══════════════════════════════════════════════════
 function renderDashboard() {
-  const data = ALL_INC;
+  const data = Array.isArray(ALL_INC) ? ALL_INC : [];
 
-  document.getElementById('kTotal').textContent   = data.length;
-  document.getElementById('kVencido').textContent = data.filter(r => r.tipo_incidencia === 'Vencido').length;
-  document.getElementById('kProximo').textContent = data.filter(r => r.tipo_incidencia === 'Próximo a Vencer').length;
-  document.getElementById('kMerma').textContent   = data.filter(r => r.tipo_incidencia === 'Merma').length;
-  document.getElementById('kBaja').textContent    = data.filter(r => r.tipo_incidencia === 'Baja').length;
-  document.getElementById('kSobre').textContent   = data.filter(r => ['Sobrestock','Sobre Stock'].includes(r.tipo_incidencia)).length;
+  // Normalizamos "Sobre stock" para aceptar también registros históricos
+  // que pudieran estar guardados como "Sobrestock" o "Sobre Stock".
+  const esSobrestock = r =>
+    ['Sobre stock', 'Sobrestock', 'Sobre Stock'].includes((r.tipo_incidencia || '').trim());
+
+  // KPIs: deben corresponder exactamente a los tipos vigentes del sistema.
+  document.getElementById('kTotal').textContent    = data.length;
+  document.getElementById('kVencido').textContent  = data.filter(r => r.tipo_incidencia === 'Sobrante').length;
+  document.getElementById('kProximo').textContent  = data.filter(r => r.tipo_incidencia === 'Faltante').length;
+  document.getElementById('kMerma').textContent    = data.filter(r => r.tipo_incidencia === 'Cruce').length;
+  document.getElementById('kBaja').textContent     = data.filter(r => r.tipo_incidencia === 'Baja').length;
+  document.getElementById('kSobre').textContent    = data.filter(esSobrestock).length;
 
   // Por botica
   const byBotica = {};
   data.forEach(r => {
     const nb = r.boticas?.nombre || '?';
-    if (!byBotica[nb]) byBotica[nb] = { total: 0, venc: 0, pend: 0 };
+
+    if (!byBotica[nb]) {
+      byBotica[nb] = {
+        total: 0,
+        sobrante: 0,
+        pend: 0
+      };
+    }
+
     byBotica[nb].total++;
-    if (r.tipo_incidencia === 'Vencido')  byBotica[nb].venc++;
-    if (r.estado === 'Pendiente')          byBotica[nb].pend++;
+
+    if (r.tipo_incidencia === 'Sobrante') {
+      byBotica[nb].sobrante++;
+    }
+
+    if (r.estado === 'Pendiente') {
+      byBotica[nb].pend++;
+    }
   });
+
   document.getElementById('tbBotica').innerHTML =
-    Object.entries(byBotica).sort((a, b) => b[1].total - a[1].total)
-    .map(([n, v]) => `<tr>
-      <td style="font-weight:700">${esc(n)}</td>
-      <td style="font-family:var(--mono);text-align:center">${v.total}</td>
-      <td style="font-family:var(--mono);text-align:center;color:var(--rojo)">${v.venc}</td>
-      <td style="font-family:var(--mono);text-align:center;color:var(--ambar)">${v.pend}</td>
-    </tr>`).join('')
+    Object.entries(byBotica)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([n, v]) => `<tr>
+        <td style="font-weight:700">${esc(n)}</td>
+        <td style="font-family:var(--mono);text-align:center">${v.total}</td>
+        <td style="font-family:var(--mono);text-align:center;color:var(--rojo)">${v.sobrante}</td>
+        <td style="font-family:var(--mono);text-align:center;color:var(--ambar)">${v.pend}</td>
+      </tr>`)
+      .join('')
     || '<tr><td colspan="4"><div class="empty" style="padding:16px">Sin datos disponibles</div></td></tr>';
 
   // Por laboratorio
   const byLab = {};
   data.forEach(r => {
     const l = r.laboratorio || 'Sin especificar';
-    if (!byLab[l]) byLab[l] = { total: 0, stock: 0 };
+
+    if (!byLab[l]) {
+      byLab[l] = { total: 0, stock: 0 };
+    }
+
     byLab[l].total++;
-    byLab[l].stock += r.stock || 0;
+    byLab[l].stock += Number(r.stock) || 0;
   });
+
   document.getElementById('tbLab').innerHTML =
-    Object.entries(byLab).sort((a, b) => b[1].total - a[1].total).slice(0, 15)
-    .map(([l, v]) => `<tr>
-      <td>${esc(l)}</td>
-      <td style="font-family:var(--mono);text-align:center">${v.total}</td>
-      <td style="font-family:var(--mono);text-align:right">${v.stock.toLocaleString('es-PE')}</td>
-    </tr>`).join('')
+    Object.entries(byLab)
+      .sort((a, b) => b[1].total - a[1].total)
+      .slice(0, 15)
+      .map(([l, v]) => `<tr>
+        <td>${esc(l)}</td>
+        <td style="font-family:var(--mono);text-align:center">${v.total}</td>
+        <td style="font-family:var(--mono);text-align:right">${v.stock.toLocaleString('es-PE')}</td>
+      </tr>`)
+      .join('')
     || '<tr><td colspan="3"><div class="empty" style="padding:16px">Sin datos disponibles</div></td></tr>';
 
   // Últimas 8 incidencias
   document.getElementById('tbRecientes').innerHTML =
-    data.slice(0, 8).map(r => `<tr>
-      <td style="font-weight:700;color:var(--green-1)">${esc(r.boticas?.nombre || '?')}</td>
-      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.producto || '—')}</td>
-      <td>${badgeTipo(r.tipo_incidencia)}</td>
-      <td>${badgeEstado(r.estado)}</td>
-      <td style="font-family:var(--mono);font-size:11px">${new Date(r.fecha_registro).toLocaleDateString('es-PE')}</td>
-    </tr>`).join('')
+    data.slice(0, 8)
+      .map(r => `<tr>
+        <td style="font-weight:700;color:var(--green-1)">${esc(r.boticas?.nombre || '?')}</td>
+        <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.producto || '—')}</td>
+        <td>${badgeTipo(r.tipo_incidencia)}</td>
+        <td>${badgeEstado(r.estado)}</td>
+        <td style="font-family:var(--mono);font-size:11px">${new Date(r.fecha_registro).toLocaleDateString('es-PE')}</td>
+      </tr>`)
+      .join('')
     || '<tr><td colspan="5"><div class="empty" style="padding:16px">Sin incidencias recientes</div></td></tr>';
 }
 
