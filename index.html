@@ -785,6 +785,7 @@ tbody tr:last-child td { border-bottom: none; }
           <option>Pendiente</option>
           <option>En revisión</option>
           <option>Regularizado por sistema</option>
+          <option>Atendido</option>
           <option>Cerrado</option>
         </select>
         <select class="filter-sel" id="fResponsable" onchange="filtrarIncidencias()">
@@ -870,6 +871,7 @@ tbody tr:last-child td { border-bottom: none; }
               <option>Pendiente</option>
               <option>En revisión</option>
               <option>Regularizado por sistema</option>
+              <option>Atendido</option>
               <option>Cerrado</option>
             </select>
           </div>
@@ -1109,6 +1111,7 @@ tbody tr:last-child td { border-bottom: none; }
           <select id="incEstado">
             <option>Pendiente</option>
             <option>En revisión</option>
+            <option>Regularizado por sistema</option>
             <option>Atendido</option>
             <option>Cerrado</option>
           </select>
@@ -1526,7 +1529,7 @@ async function guardarInlineInc() {
     fecha_vencimiento:  document.getElementById('ilFechaVenc').value || null,
     tipo_incidencia:    tipo,
     responsable,
-    estado:             document.getElementById('ilEstado').value,
+    estado:             normalizarEstado(document.getElementById('ilEstado').value),
     comentario:         document.getElementById('ilComentario').value.trim() || null,
     fecha_registro:     new Date().toISOString()
   };
@@ -1688,10 +1691,16 @@ function badgeResponsable(r) {
   return r ? `<span class="badge ${map[r] || 'b-revision'}">${esc(r)}</span>` : '—';
 }
 
+function normalizarEstado(estado) {
+  const permitidos = ['Pendiente','En revisión','Regularizado por sistema','Atendido','Cerrado','Resuelto'];
+  return permitidos.includes(estado) ? estado : 'Pendiente';
+}
+
 function badgeEstado(e) {
   const map = {
     'Pendiente':   'b-pendiente',
     'En revisión': 'b-revision',
+    'Regularizado por sistema': 'b-resuelto',
     'Atendido':    'b-atendido',
     'Cerrado':     'b-cerrado',
     'Resuelto':    'b-resuelto'
@@ -1714,7 +1723,7 @@ function editarInc(id) {
   document.getElementById('incLote').value      = r.lote || '';
   document.getElementById('incRS').value        = r.registro_sanitario || '';
   document.getElementById('incFechaVenc').value = r.fecha_vencimiento || '';
-  document.getElementById('incEstado').value    = r.estado || 'Pendiente';
+  document.getElementById('incEstado').value    = normalizarEstado(r.estado || 'Pendiente');
   document.getElementById('incComentario').value= r.comentario || r.observacion || '';
   FOTOS_PENDING.modal = [];
   renderFotoPreview('incFotoPreview','modal');
@@ -1747,7 +1756,7 @@ async function guardarIncidencia() {
     fecha_vencimiento:  document.getElementById('incFechaVenc').value || null,
     tipo_incidencia:    tipo,
     responsable,
-    estado:             document.getElementById('incEstado').value,
+    estado:             normalizarEstado(document.getElementById('incEstado').value),
     comentario:         document.getElementById('incComentario').value.trim() || null,
   };
 
