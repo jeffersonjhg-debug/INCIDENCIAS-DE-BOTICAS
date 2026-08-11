@@ -376,6 +376,7 @@ tbody tr:last-child td { border-bottom: none; }
 .b-entregado  { background: var(--azul-bg);    color: var(--azul);    border-color: var(--azul-border); }
 .b-gerencia   { background: var(--green-5);    color: var(--green-1); border-color: var(--green-4); }
 .b-operaciones{ background: var(--azul-bg);    color: var(--azul);    border-color: var(--azul-border); }
+.b-morado { background: #f3e8ff; color: #7e22ce; border-color: #d8b4fe; }
 .b-botica     { background: var(--morado-bg);  color: var(--morado);  border-color: var(--morado-border); }
 
 /* ── MODAL ── */
@@ -786,6 +787,11 @@ tbody tr:last-child td { border-bottom: none; }
           <option>Regularizado por sistema</option>
           <option>Cerrado</option>
         </select>
+        <select class="filter-sel" id="fResponsable" onchange="filtrarIncidencias()">
+          <option value="">Todos los responsables</option>
+          <option>Almacén</option>
+          <option>Facturación</option>
+        </select>
         <button class="btn btn-primary" id="btnNuevaInc" onclick="toggleFormInline()">
           ＋ Nueva incidencia
         </button>
@@ -811,9 +817,17 @@ tbody tr:last-child td { border-bottom: none; }
               <option value="">Seleccionar...</option>
               <option>Sobrante</option>
               <option>Faltante</option>
+              <option>Sobre stock</option>
               <option>Cruce</option>
-              <option>Fecha corta</option>
               <option>Baja</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Responsable *</label>
+            <select id="ilResponsable" class="form-field-input">
+              <option value="">Seleccionar...</option>
+              <option>Almacén</option>
+              <option>Facturación</option>
             </select>
           </div>
           <div class="form-field" style="position:relative">
@@ -900,7 +914,7 @@ tbody tr:last-child td { border-bottom: none; }
           <table>
             <thead><tr>
               <th>Botica</th><th>Código</th><th>Producto</th><th>Laboratorio</th>
-              <th>Stock</th><th>Tipo</th><th>Estado</th><th>F. Venc.</th>
+              <th>Stock</th><th>Tipo</th><th>Responsable</th><th>Estado</th><th>F. Venc.</th>
               <th>Registrado por</th><th>F. Registro</th><th>Acciones</th>
             </tr></thead>
             <tbody id="tbInc"></tbody>
@@ -1047,11 +1061,19 @@ tbody tr:last-child td { border-bottom: none; }
           <label>Tipo de incidencia *</label>
           <select id="incTipo">
             <option value="">Seleccionar...</option>
-            <option>Sobrestock</option>
-            <option>Próximo a Vencer</option>
-            <option>Vencido</option>
-            <option>Merma</option>
+            <option>Sobrante</option>
+            <option>Faltante</option>
+            <option>Sobre stock</option>
+            <option>Cruce</option>
             <option>Baja</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Responsable *</label>
+          <select id="incResponsable">
+            <option value="">Seleccionar...</option>
+            <option>Almacén</option>
+            <option>Facturación</option>
           </select>
         </div>
         <div class="form-field">
@@ -1469,6 +1491,7 @@ function limpiarInlineForm() {
   document.getElementById('ilBotica').value    = '';
   document.getElementById('ilBotica').disabled = false;
   document.getElementById('ilTipo').value      = '';
+  document.getElementById('ilResponsable').value = '';
   document.getElementById('ilEstado').value    = 'Pendiente';
   document.getElementById('ilFechaVenc').value = '';
   document.getElementById('inlineFieldBotica').style.display = '';
@@ -1484,10 +1507,12 @@ async function guardarInlineInc() {
     : document.getElementById('ilBotica').value;
   const producto = document.getElementById('ilProducto').value.trim();
   const tipo     = document.getElementById('ilTipo').value;
+  const responsable = document.getElementById('ilResponsable').value;
 
   if (!boticaId) { toast('Selecciona la botica.', 'error'); return; }
   if (!producto)  { toast('El nombre del producto es obligatorio.', 'error'); return; }
   if (!tipo)      { toast('Selecciona el tipo de incidencia.', 'error'); return; }
+  if (!responsable) { toast('Selecciona el responsable (Almacén o Facturación).', 'error'); return; }
 
   const payload = {
     botica_id:          boticaId,
@@ -1500,6 +1525,7 @@ async function guardarInlineInc() {
     registro_sanitario: document.getElementById('ilRS').value.trim() || null,
     fecha_vencimiento:  document.getElementById('ilFechaVenc').value || null,
     tipo_incidencia:    tipo,
+    responsable,
     estado:             document.getElementById('ilEstado').value,
     comentario:         document.getElementById('ilComentario').value.trim() || null,
     fecha_registro:     new Date().toISOString()
@@ -1577,15 +1603,17 @@ async function cargarIncidencias() {
 }
 
 function filtrarIncidencias() {
-  const srch    = (document.getElementById('srchInc').value || '').toLowerCase();
-  const botica  = document.getElementById('fBotica')?.value  || '';
-  const tipo    = document.getElementById('fTipo').value    || '';
-  const estado  = document.getElementById('fEstado').value  || '';
+  const srch        = (document.getElementById('srchInc').value || '').toLowerCase();
+  const botica      = document.getElementById('fBotica')?.value || '';
+  const tipo        = document.getElementById('fTipo')?.value || '';
+  const estado      = document.getElementById('fEstado')?.value || '';
+  const responsable = document.getElementById('fResponsable')?.value || '';
 
   FILTERED_INC = ALL_INC.filter(r => {
-    if (botica && r.botica_id !== botica)             return false;
-    if (tipo   && r.tipo_incidencia !== tipo)          return false;
-    if (estado && r.estado !== estado)                 return false;
+    if (botica && r.botica_id !== botica) return false;
+    if (tipo && r.tipo_incidencia !== tipo) return false;
+    if (estado && r.estado !== estado) return false;
+    if (responsable && r.responsable !== responsable) return false;
     if (srch) {
       const hay = [r.codigo_producto, r.producto, r.laboratorio, r.lote, r.boticas?.nombre]
         .filter(Boolean).join(' ').toLowerCase();
@@ -1602,7 +1630,7 @@ function renderTablaIncidencias(data) {
   const tb = document.getElementById('tbInc');
 
   if (!data.length) {
-    tb.innerHTML = `<tr><td colspan="11">
+    tb.innerHTML = `<tr><td colspan="12">
       <div class="empty"><div class="empty-icon">📋</div><p>No hay incidencias con los filtros actuales.</p></div>
     </td></tr>`;
     return;
@@ -1623,6 +1651,7 @@ function renderTablaIncidencias(data) {
       <td style="font-size:12px">${esc(r.laboratorio || '—')}</td>
       <td style="font-family:var(--mono);text-align:right">${r.stock != null ? r.stock : '—'}</td>
       <td>${badgeTipo(r.tipo_incidencia)}</td>
+      <td>${badgeResponsable(r.responsable)}</td>
       <td>${badgeEstado(r.estado)}</td>
       <td style="font-family:var(--mono);font-size:11px">${fv}</td>
       <td style="font-size:11.5px;color:var(--txt-3)">${esc(regPor)}</td>
@@ -1644,10 +1673,19 @@ function badgeTipo(t) {
     'Próximo a Vencer': 'b-proximo',
     'Sobrestock':       'b-sobrestock',
     'Sobre Stock':      'b-sobrestock',
+    'Sobre stock':      'b-sobrestock',
     'Merma':            'b-merma',
     'Baja':             'b-baja',
   };
   return `<span class="badge ${map[t] || 'b-revision'}">${esc(t || '?')}</span>`;
+}
+
+function badgeResponsable(r) {
+  const map = {
+    'Almacén': 'b-operaciones',
+    'Facturación': 'b-morado'
+  };
+  return r ? `<span class="badge ${map[r] || 'b-revision'}">${esc(r)}</span>` : '—';
 }
 
 function badgeEstado(e) {
@@ -1668,6 +1706,7 @@ function editarInc(id) {
   document.getElementById('modalIncTitle').textContent = 'Editar incidencia';
   document.getElementById('incBotica').value    = r.botica_id || '';
   document.getElementById('incTipo').value      = r.tipo_incidencia || '';
+  document.getElementById('incResponsable').value = r.responsable || '';
   document.getElementById('incCodigo').value    = r.codigo_producto || '';
   document.getElementById('incProducto').value  = r.producto || '';
   document.getElementById('incLab').value       = r.laboratorio || '';
@@ -1690,10 +1729,12 @@ async function guardarIncidencia() {
     : document.getElementById('incBotica').value;
   const producto = document.getElementById('incProducto').value.trim();
   const tipo     = document.getElementById('incTipo').value;
+  const responsable = document.getElementById('incResponsable').value;
 
   if (!boticaId) { toast('Selecciona la botica.', 'error'); return; }
   if (!producto)  { toast('El nombre del producto es obligatorio.', 'error'); return; }
   if (!tipo)      { toast('Selecciona el tipo de incidencia.', 'error'); return; }
+  if (!responsable) { toast('Selecciona el responsable (Almacén o Facturación).', 'error'); return; }
 
   const payload = {
     botica_id:          boticaId,
@@ -1705,6 +1746,7 @@ async function guardarIncidencia() {
     registro_sanitario: document.getElementById('incRS').value.trim() || null,
     fecha_vencimiento:  document.getElementById('incFechaVenc').value || null,
     tipo_incidencia:    tipo,
+    responsable,
     estado:             document.getElementById('incEstado').value,
     comentario:         document.getElementById('incComentario').value.trim() || null,
   };
@@ -1779,6 +1821,10 @@ function verDetalle(id) {
       <div>
         <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">TIPO</div>
         ${badgeTipo(r.tipo_incidencia)}
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">RESPONSABLE</div>
+        ${badgeResponsable(r.responsable)}
       </div>
       <div>
         <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-3);margin-bottom:3px">ESTADO</div>
@@ -2185,7 +2231,7 @@ function exportExcel(todo = false) {
     [`Generado: ${new Date().toLocaleString('es-PE')}`],
     [],
     ['LOCAL','CÓDIGO','PRODUCTO','LABORATORIO','STOCK','LOTE','REG. SANITARIO',
-     'FEC. VENCIMIENTO','TIPO','ESTADO','COMENTARIO','FECHA REGISTRO','REGISTRADO POR']
+     'FEC. VENCIMIENTO','TIPO','RESPONSABLE','ESTADO','COMENTARIO','FECHA REGISTRO','REGISTRADO POR']
   ];
   data.forEach(r => rows.push([
     r.boticas?.nombre   || '',
@@ -2197,6 +2243,7 @@ function exportExcel(todo = false) {
     r.registro_sanitario|| '',
     r.fecha_vencimiento || '',
     r.tipo_incidencia   || '',
+    r.responsable       || '',
     r.estado            || '',
     r.comentario || r.observacion || '',
     new Date(r.fecha_registro).toLocaleDateString('es-PE'),
@@ -2206,7 +2253,7 @@ function exportExcel(todo = false) {
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = [
     {wch:22},{wch:14},{wch:36},{wch:18},{wch:8},{wch:14},
-    {wch:18},{wch:14},{wch:18},{wch:14},{wch:30},{wch:14},{wch:22}
+    {wch:18},{wch:14},{wch:18},{wch:16},{wch:30},{wch:14},{wch:22},{wch:18}
   ];
   const wb   = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'INCIDENCIAS');
